@@ -12,6 +12,9 @@ Stack : **Expo SDK 58** (React Native, Expo Router, TypeScript) + **Supabase** (
 - **Voyageur** : ajouter / annuler un trajet (ville, date, mode, n° de vol facultatif, nombre de pages max)
 - **Expéditeur** : chercher par ville de départ / d'arrivée → le voyageur apparaît en **initiales** (« A. B. ») → demande en un clic
 - **Demandes** : le voyageur accepte ou refuse, l'expéditeur peut annuler ; le prénom n'est révélé qu'après acceptation
+- **Conversation** (temps réel) après acceptation, pour convenir de la remise
+- **Remise sécurisée** : le voyageur photographie le contenu de l'enveloppe ouverte (obligatoire) avant de confirmer « J'ai récupéré le document »
+- **Suivi** : en attente → acceptée → remise → livrée (confirmée par l'expéditeur)
 
 ## Démarrer (Mac)
 
@@ -27,7 +30,9 @@ npx expo start              # scanner le QR code avec l'app Expo Go sur le tél�
 ## Configurer Supabase (une seule fois)
 
 1. Créer un projet sur supabase.com (région **Europe**, pour le RGPD).
-2. **SQL Editor** → coller et exécuter `supabase/migrations/20261130000000_init.sql`.
+2. **SQL Editor** → exécuter, dans l'ordre, les fichiers de `supabase/migrations/`
+   (`…000000_init.sql` puis `…000100_messages.sql`). Le second crée aussi le bucket privé `remises`
+   pour les photos et active le temps réel sur les messages.
 3. **Authentication → Sign In / Providers → Email** : activé.
 4. **Authentication → Emails → Magic Link** : remplacer le lien par le code, par exemple :
    ```html
@@ -65,8 +70,8 @@ npm run test:db       # tests RLS
 
 ## Prochaines étapes
 
-1. Messagerie dans l'app après acceptation + photo du contenu à la remise
-2. Statuts « remis » / « livré » + avis
+1. Avis après livraison
+2. Notifications push (nouvelle demande, nouveau message)
 3. Vérification d'identité (manuelle au départ → champ `verified`)
 4. Suivi du vol (API AeroAPI / Aviationstack) et notifications push
 5. Signalement / blocage d'un utilisateur, suppression de compte (obligatoire sur l'App Store)

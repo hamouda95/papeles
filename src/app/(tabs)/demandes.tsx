@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Text, View } from 'react-native';
 
@@ -111,8 +111,12 @@ export default function Demandes() {
                 </View>
               ) : null}
 
-              {r.status === 'acceptee' ? (
-                <Muted>💬 La messagerie pour convenir de la remise arrive à la prochaine étape.</Muted>
+              {['acceptee', 'remise', 'livree'].includes(r.status) ? (
+                <Button
+                  title={r.status === 'livree' ? 'Voir la conversation' : '💬 Ouvrir la conversation'}
+                  variant={r.status === 'livree' ? 'secondary' : 'primary'}
+                  onPress={() => router.push({ pathname: '/conversation/[requestId]', params: { requestId: r.id } })}
+                />
               ) : null}
 
               {r.direction === 'envoyee' && (r.status === 'en_attente' || r.status === 'acceptee') ? (

@@ -43,6 +43,7 @@ function RootNavigator() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="nouveau-trajet" options={{ presentation: 'modal', title: 'Nouveau trajet' }} />
         <Stack.Screen name="demander/[tripId]" options={{ presentation: 'modal', title: 'Demander' }} />
+        <Stack.Screen name="conversation/[requestId]" options={{ title: 'Conversation', headerBackTitle: 'Retour' }} />
       </Stack.Protected>
     </Stack>
   );

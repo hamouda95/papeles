@@ -30,6 +30,16 @@ export type TripSearchRow = Omit<Trip, 'flight_number' | 'status'> & {
   is_mine: boolean;
 };
 
+export type Message = {
+  id: string;
+  request_id: string;
+  author_id: string;
+  body: string | null;
+  photo_path: string | null;
+  is_system: boolean;
+  created_at: string;
+};
+
 export type MyRequestRow = {
   id: string;
   trip_id: string;

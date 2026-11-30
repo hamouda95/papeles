@@ -16,9 +16,22 @@ await db.exec(`
   grant execute on function auth.uid() to anon, authenticated;
   alter default privileges in schema public grant all on tables to anon, authenticated;
   alter default privileges in schema public grant all on functions to anon, authenticated;
+
+  -- bouchon minimal du stockage Supabase
+  create schema storage;
+  create table storage.buckets (id text primary key, name text, public boolean,
+                                file_size_limit bigint, allowed_mime_types text[]);
+  create table storage.objects (bucket_id text, name text);
+  alter table storage.objects enable row level security;
+  create function storage.foldername(name text) returns text[] language sql immutable as
+    $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
+  grant usage on schema storage to authenticated, anon;
+  grant all on storage.objects to authenticated;
 `);
-await db.exec(readFileSync(process.argv[2], 'utf8'));
-ok('migration appliquée');
+for (const file of process.argv.slice(2)) {
+  await db.exec(readFileSync(file, 'utf8'));
+  ok('migration appliquée : ' + file.split('/').pop());
+}
 
 const A = '11111111-1111-1111-1111-111111111111'; // voyageuse
 const B = '22222222-2222-2222-2222-222222222222'; // expéditeur
@@ -99,3 +112,53 @@ await expectError('un visiteur non connecté ne voit rien', async () => {
   await db.exec(`reset role; set request.jwt.claim.sub = ''; set role anon;`);
   try { await db.query('select * from trip_search'); } finally { await db.exec('reset role'); }
 });
+
+// ---------------- Messagerie, photo de remise, statuts ----------------
+if (process.argv.length > 3) {
+  console.log('  — messagerie —');
+  await as(A, `insert into trips (traveler_id, from_city, from_country, to_city, to_country, travel_date, mode)
+               values ('${A}','Marseille','France','Tunis','Tunisie', current_date + 10, 'ferry')`);
+  const trip2 = (await as(B, `select id from trip_search where to_city = 'Tunis'`)).rows[0].id;
+  await as(B, `insert into requests (trip_id, sender_id, description, pages) values ('${trip2}','${B}','Procuration',1)`);
+  const req2 = (await as(A, `select id from my_requests where to_city = 'Tunis'`)).rows[0].id;
+
+  await expectError('pas de message avant acceptation', () =>
+    as(B, `insert into messages (request_id, author_id, body) values ('${req2}','${B}','Bonjour')`));
+
+  await as(A, `select respond_request('${req2}', true)`);
+  await as(B, `insert into messages (request_id, author_id, body) values ('${req2}','${B}','Bonjour, je peux passer jeudi ?')`);
+  await as(A, `insert into messages (request_id, author_id, body) values ('${req2}','${A}','Oui, gare Saint-Charles 18h')`);
+  ok('les deux participants échangent des messages');
+
+  const seenByC = await as(C, `select * from messages`);
+  seenByC.rows.length === 0 ? ok('un tiers ne lit pas la conversation') : fail('fuite de messages');
+  await expectError('un tiers ne peut pas écrire', () =>
+    as(C, `insert into messages (request_id, author_id, body) values ('${req2}','${C}','spam')`));
+  await expectError('impossible d’usurper l’auteur', () =>
+    as(B, `insert into messages (request_id, author_id, body) values ('${req2}','${A}','faux')`));
+  await expectError('impossible de forger un message système', () =>
+    as(B, `insert into messages (request_id, author_id, body, is_system) values ('${req2}','${B}','Livré','true')`));
+  await expectError('photo hors du dossier de la demande refusée', () =>
+    as(A, `insert into messages (request_id, author_id, photo_path) values ('${req2}','${A}','autre/x.jpg')`));
+
+  await expectError('remise refusée sans photo du contenu', () => as(A, `select mark_handed_over('${req2}')`));
+
+  await as(A, `insert into storage.objects (bucket_id, name) values ('remises', '${req2}/contenu.jpg')`);
+  ok('le voyageur dépose la photo dans le bucket');
+  await expectError('un tiers ne peut pas déposer de photo', () =>
+    as(C, `insert into storage.objects (bucket_id, name) values ('remises', '${req2}/pirate.jpg')`));
+  (await as(B, `select * from storage.objects`)).rows.length === 1 ? ok('l’expéditeur voit la photo') : fail('photo invisible pour B');
+  (await as(C, `select * from storage.objects`)).rows.length === 0 ? ok('un tiers ne voit pas la photo') : fail('photo visible par C');
+
+  await as(A, `insert into messages (request_id, author_id, photo_path) values ('${req2}','${A}','${req2}/contenu.jpg')`);
+  await expectError('l’expéditeur ne peut pas marquer « remis »', () => as(B, `select mark_handed_over('${req2}')`));
+  await as(A, `select mark_handed_over('${req2}')`);
+  ok('le voyageur confirme la remise (avec photo)');
+  await expectError('plus d’annulation après remise', () => as(B, `select cancel_request('${req2}')`));
+
+  await expectError('le voyageur ne peut pas marquer « livré »', () => as(A, `select mark_delivered('${req2}')`));
+  await as(B, `select mark_delivered('${req2}')`);
+  const final = (await as(B, `select status from my_requests where id = '${req2}'`)).rows[0].status;
+  const sys = (await as(B, `select count(*)::int c from messages where request_id = '${req2}' and is_system`)).rows[0].c;
+  final === 'livree' && sys === 2 ? ok('statut « livré » + 2 messages système') : fail(`final=${final} sys=${sys}`);
+}

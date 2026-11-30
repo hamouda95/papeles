@@ -1,18 +1,58 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
+import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
+import { colors } from '@/constants/theme';
+import { AuthProvider, useAuth } from '@/lib/auth';
 
 SplashScreen.preventAutoHideAsync();
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+function RootNavigator() {
+  const { loading, session, profile } = useAuth();
+  const signedIn = !!session;
+  const profileComplete = !!profile?.first_name && !!profile?.last_name;
+
+  useEffect(() => {
+    if (!loading) SplashScreen.hideAsync();
+  }, [loading]);
+
+  if (loading) return null;
+
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
-    </ThemeProvider>
+    <Stack
+      screenOptions={{
+        headerShadowVisible: false,
+        headerStyle: { backgroundColor: colors.background },
+        headerTintColor: colors.primary,
+        headerTitleStyle: { color: colors.text },
+        contentStyle: { backgroundColor: colors.background },
+      }}>
+      {/* Non connecté */}
+      <Stack.Protected guard={!signedIn}>
+        <Stack.Screen name="connexion" options={{ headerShown: false }} />
+      </Stack.Protected>
+
+      {/* Connecté mais profil incomplet */}
+      <Stack.Protected guard={signedIn && !profileComplete}>
+        <Stack.Screen name="bienvenue" options={{ headerShown: false }} />
+      </Stack.Protected>
+
+      {/* Connecté avec profil complet */}
+      <Stack.Protected guard={signedIn && profileComplete}>
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="nouveau-trajet" options={{ presentation: 'modal', title: 'Nouveau trajet' }} />
+        <Stack.Screen name="demander/[tripId]" options={{ presentation: 'modal', title: 'Demander' }} />
+      </Stack.Protected>
+    </Stack>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <AuthProvider>
+      <StatusBar style="dark" />
+      <RootNavigator />
+    </AuthProvider>
   );
 }

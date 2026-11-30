@@ -1,0 +1,47 @@
+export type TravelMode = 'avion' | 'ferry' | 'train' | 'bus' | 'voiture';
+
+export type RequestStatus = 'en_attente' | 'acceptee' | 'refusee' | 'annulee' | 'remise' | 'livree';
+
+export type Profile = {
+  id: string;
+  first_name: string;
+  last_name: string;
+  initials: string;
+  verified: boolean;
+};
+
+export type Trip = {
+  id: string;
+  from_city: string;
+  from_country: string;
+  to_city: string;
+  to_country: string;
+  travel_date: string; // AAAA-MM-JJ
+  mode: TravelMode;
+  flight_number: string | null;
+  capacity_pages: number;
+  notes: string | null;
+  status: 'ouvert' | 'complet' | 'annule';
+};
+
+export type TripSearchRow = Omit<Trip, 'flight_number' | 'status'> & {
+  traveler_initials: string;
+  traveler_verified: boolean;
+  is_mine: boolean;
+};
+
+export type MyRequestRow = {
+  id: string;
+  trip_id: string;
+  description: string;
+  pages: number;
+  status: RequestStatus;
+  created_at: string;
+  direction: 'envoyee' | 'recue';
+  from_city: string;
+  to_city: string;
+  travel_date: string;
+  mode: TravelMode;
+  counterpart_name: string;
+  counterpart_verified: boolean;
+};

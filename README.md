@@ -1,56 +1,72 @@
-# Welcome to your Expo app 👋
+# Relais Docs (nom provisoire)
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Application mobile qui met en relation des **voyageurs bénévoles** et des personnes qui veulent faire porter
+quelques **feuilles A4** de la France vers le Maghreb.
 
-## Get started
+Stack : **Expo SDK 58** (React Native, Expo Router, TypeScript) + **Supabase** (Auth, Postgres, RLS).
 
-1. Install dependencies
+## Ce qui marche déjà
 
-   ```bash
-   npm install
-   ```
+- Connexion sans mot de passe (code à 6 chiffres par e-mail)
+- Profil (prénom, nom), acceptation des règles de la communauté
+- **Voyageur** : ajouter / annuler un trajet (ville, date, mode, n° de vol facultatif, nombre de pages max)
+- **Expéditeur** : chercher par ville de départ / d'arrivée → le voyageur apparaît en **initiales** (« A. B. ») → demande en un clic
+- **Demandes** : le voyageur accepte ou refuse, l'expéditeur peut annuler ; le prénom n'est révélé qu'après acceptation
 
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Démarrer (Mac)
 
 ```bash
-npm run reset-project
+git clone <url-du-repo> && cd relais-docs
+npm install
+cp .env.example .env        # puis remplir avec les clés Supabase
+npx expo start              # scanner le QR code avec l'app Expo Go sur le téléphone
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+`i` dans le terminal ouvre le simulateur iOS (nécessite Xcode).
 
-### Other setup steps
+## Configurer Supabase (une seule fois)
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+1. Créer un projet sur supabase.com (région **Europe**, pour le RGPD).
+2. **SQL Editor** → coller et exécuter `supabase/migrations/20261130000000_init.sql`.
+3. **Authentication → Sign In / Providers → Email** : activé.
+4. **Authentication → Emails → Magic Link** : remplacer le lien par le code, par exemple :
+   ```html
+   <h2>Votre code de connexion</h2>
+   <p>{{ .Token }}</p>
+   ```
+5. **Project Settings → API** : copier l'URL et la clé *publishable* dans `.env`.
 
-## Learn more
+> L'envoi d'e-mails intégré à Supabase est limité (quelques e-mails par heure) : suffisant pour développer,
+> il faudra brancher un SMTP (Resend, Brevo…) avant le lancement.
 
-To learn more about developing your project with Expo, look at the following resources:
+## Sécurité des données
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+Les clients ne lisent jamais directement les tables des autres utilisateurs :
 
-## Join the community
+| Objet | Rôle |
+|---|---|
+| `trip_search` (vue) | trajets ouverts à venir, voyageur réduit à ses initiales, sans n° de vol |
+| `my_requests` (vue) | mes demandes envoyées/reçues ; prénom de l'autre seulement après acceptation |
+| `respond_request()` / `cancel_request()` | seuls moyens de changer le statut d'une demande |
 
-Join our community of developers creating universal apps.
+Tests de sécurité (Postgres embarqué, aucune connexion nécessaire) :
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+```bash
+npm run test:db
+```
+
+## Commandes utiles
+
+```bash
+npm run typecheck     # TypeScript
+npm run lint          # ESLint
+npm run test:db       # tests RLS
+```
+
+## Prochaines étapes
+
+1. Messagerie dans l'app après acceptation + photo du contenu à la remise
+2. Statuts « remis » / « livré » + avis
+3. Vérification d'identité (manuelle au départ → champ `verified`)
+4. Suivi du vol (API AeroAPI / Aviationstack) et notifications push
+5. Signalement / blocage d'un utilisateur, suppression de compte (obligatoire sur l'App Store)

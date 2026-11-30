@@ -29,6 +29,17 @@ npx expo start              # scanner le QR code avec l'app Expo Go sur le tél�
 
 `i` dans le terminal ouvre le simulateur iOS (nécessite Xcode).
 
+## Mode démo (sans Supabase)
+
+Données fictives en mémoire (`src/lib/demo.ts`), utile pour montrer l'app ou tester l'affichage :
+
+```bash
+npm run web:demo      # dans le navigateur, en local
+npm run build:demo    # export web statique dans dist-demo/ (aperçu en ligne)
+```
+
+N'importe quel e-mail et n'importe quel code à 6 chiffres permettent d'entrer.
+
 ## Configurer Supabase (une seule fois)
 
 1. Créer un projet sur supabase.com (région **Europe**, pour le RGPD).

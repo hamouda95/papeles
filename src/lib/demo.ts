@@ -1,0 +1,308 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+// =====================================================================
+// MODE DÉMO — faux client Supabase en mémoire (EXPO_PUBLIC_DEMO=1).
+// Sert à prévisualiser l'app (web, captures d'écran) sans base de données.
+// Il imite uniquement ce que l'app utilise, avec les mêmes règles métier
+// que les fonctions SQL (initiales avant acceptation, photo obligatoire…).
+// =====================================================================
+
+type Row = Record<string, any>;
+type Result = { data: any; error: { message: string; code?: string } | null };
+
+const uid = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
+const iso = (offsetDays: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+};
+const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+const initials = (p: Row) => `${(p.first_name[0] ?? '').toUpperCase()}. ${(p.last_name[0] ?? '').toUpperCase()}.`;
+
+const ME = 'me';
+
+// ---------- Données fictives ----------
+const db: Record<string, Row[]> = {
+  profiles: [
+    { id: ME, first_name: '', last_name: '', verified: true },
+    { id: 'u1', first_name: 'Amina', last_name: 'Benali', verified: true },
+    { id: 'u2', first_name: 'Karim', last_name: 'Saidi', verified: true },
+    { id: 'u3', first_name: 'Nadia', last_name: 'Ouali', verified: false },
+    { id: 'u4', first_name: 'Youssef', last_name: 'El Idrissi', verified: true },
+    { id: 'u5', first_name: 'Sami', last_name: 'Mansour', verified: true },
+    { id: 'u6', first_name: 'Leïla', last_name: 'Trabelsi', verified: false },
+  ],
+  trips: [
+    { id: 't1', traveler_id: 'u1', from_city: 'Paris', from_country: 'France', to_city: 'Alger', to_country: 'Algérie', travel_date: iso(3), mode: 'avion', flight_number: 'AH1005', capacity_pages: 10, notes: 'Remise possible à Orly le matin du départ.', status: 'ouvert' },
+    { id: 't2', traveler_id: 'u2', from_city: 'Marseille', from_country: 'France', to_city: 'Alger', to_country: 'Algérie', travel_date: iso(6), mode: 'ferry', flight_number: null, capacity_pages: 20, notes: null, status: 'ouvert' },
+    { id: 't3', traveler_id: 'u4', from_city: 'Paris', from_country: 'France', to_city: 'Casablanca', to_country: 'Maroc', travel_date: iso(4), mode: 'avion', flight_number: 'AT781', capacity_pages: 5, notes: 'Je peux récupérer vers Gare de Lyon.', status: 'ouvert' },
+    { id: 't4', traveler_id: 'u3', from_city: 'Lyon', from_country: 'France', to_city: 'Oran', to_country: 'Algérie', travel_date: iso(9), mode: 'avion', flight_number: null, capacity_pages: 10, notes: null, status: 'ouvert' },
+    { id: 't5', traveler_id: 'u6', from_city: 'Marseille', from_country: 'France', to_city: 'Tunis', to_country: 'Tunisie', travel_date: iso(12), mode: 'ferry', flight_number: null, capacity_pages: 15, notes: 'Départ du port de Marseille, rendez-vous possible la veille.', status: 'ouvert' },
+    { id: 't6', traveler_id: 'u5', from_city: 'Lille', from_country: 'France', to_city: 'Tanger', to_country: 'Maroc', travel_date: iso(15), mode: 'voiture', flight_number: null, capacity_pages: 30, notes: null, status: 'ouvert' },
+    { id: 't7', traveler_id: 'u1', from_city: 'Toulouse', from_country: 'France', to_city: 'Constantine', to_country: 'Algérie', travel_date: iso(21), mode: 'avion', flight_number: null, capacity_pages: 8, notes: null, status: 'ouvert' },
+    { id: 't8', traveler_id: ME, from_city: 'Paris', from_country: 'France', to_city: 'Oran', to_country: 'Algérie', travel_date: iso(10), mode: 'avion', flight_number: 'AH1023', capacity_pages: 10, notes: null, status: 'ouvert' },
+  ],
+  requests: [
+    { id: 'r1', trip_id: 't8', sender_id: 'u5', description: 'Acte de naissance pour ma mère', pages: 2, status: 'en_attente', created_at: ago(40), updated_at: ago(40) },
+    { id: 'r2', trip_id: 't2', sender_id: ME, description: 'Procuration signée + copie du livret de famille', pages: 4, status: 'acceptee', created_at: ago(60 * 26), updated_at: ago(60 * 20) },
+    { id: 'r3', trip_id: 't3', sender_id: ME, description: 'Diplôme original pour une équivalence', pages: 1, status: 'en_attente', created_at: ago(90), updated_at: ago(90) },
+  ],
+  messages: [
+    { id: 'm1', request_id: 'r2', author_id: ME, body: 'Bonjour Karim, merci d’avoir accepté ! Vous êtes à Marseille quand ?', photo_path: null, is_system: false, created_at: ago(60 * 19) },
+    { id: 'm2', request_id: 'r2', author_id: 'u2', body: 'Bonjour ! J’y suis la veille du départ. Gare Saint-Charles, 18 h, ça vous va ?', photo_path: null, is_system: false, created_at: ago(60 * 18) },
+    { id: 'm3', request_id: 'r2', author_id: ME, body: 'Parfait, je viendrai avec l’enveloppe ouverte comme prévu.', photo_path: null, is_system: false, created_at: ago(60 * 18 - 5) },
+  ],
+};
+
+// ---------- Vues (mêmes règles que le SQL) ----------
+const profile = (id: string) => db.profiles.find((p) => p.id === id)!;
+
+function tripSearch(): Row[] {
+  const today = iso(0);
+  return db.trips
+    .filter((t) => t.status === 'ouvert' && t.travel_date >= today)
+    .map((t) => {
+      const p = profile(t.traveler_id);
+      const { traveler_id, flight_number, status, ...rest } = t;
+      return { ...rest, traveler_initials: initials(p), traveler_verified: p.verified, is_mine: traveler_id === ME };
+    });
+}
+
+function myRequests(): Row[] {
+  return db.requests.flatMap((r) => {
+    const t = db.trips.find((x) => x.id === r.trip_id)!;
+    if (r.sender_id !== ME && t.traveler_id !== ME) return [];
+    const cp = profile(r.sender_id === ME ? t.traveler_id : r.sender_id);
+    const revealed = ['acceptee', 'remise', 'livree'].includes(r.status);
+    return [{
+      id: r.id, trip_id: r.trip_id, description: r.description, pages: r.pages, status: r.status,
+      created_at: r.created_at, updated_at: r.updated_at,
+      direction: r.sender_id === ME ? 'envoyee' : 'recue',
+      from_city: t.from_city, to_city: t.to_city, travel_date: t.travel_date, mode: t.mode,
+      counterpart_name: revealed ? `${cp.first_name} ${cp.last_name[0]}.` : initials(cp),
+      counterpart_verified: cp.verified,
+    }];
+  });
+}
+
+function source(table: string): Row[] {
+  if (table === 'trip_search') return tripSearch();
+  if (table === 'my_requests') return myRequests();
+  if (table === 'profiles') return db.profiles.filter((p) => p.id === ME).map((p) => ({ ...p, initials: initials(p) }));
+  if (table === 'trips') return db.trips.filter((t) => t.traveler_id === ME);
+  if (table === 'messages') return db.messages;
+  return db[table] ?? [];
+}
+
+// ---------- Temps réel simulé ----------
+type Listener = { filter?: string; cb: (payload: { new: Row }) => void };
+const listeners = new Set<Listener>();
+function emit(row: Row) {
+  for (const l of listeners) {
+    if (!l.filter || l.filter === `request_id=eq.${row.request_id}`) l.cb({ new: row });
+  }
+}
+
+const AUTO_REPLIES = [
+  'D’accord, c’est noté 👍',
+  'Pas de souci, à bientôt !',
+  'Merci, je vous préviens dès que je suis arrivé.',
+];
+
+function addMessage(row: Row) {
+  db.messages.push(row);
+  emit(row);
+  // Petite touche démo : l'autre personne répond quelques secondes après.
+  if (!row.is_system && row.author_id === ME) {
+    const r = db.requests.find((x) => x.id === row.request_id)!;
+    const t = db.trips.find((x) => x.id === r.trip_id)!;
+    const other = r.sender_id === ME ? t.traveler_id : r.sender_id;
+    setTimeout(() => {
+      const reply = {
+        id: uid(), request_id: row.request_id, author_id: other, photo_path: null, is_system: false,
+        body: AUTO_REPLIES[Math.floor(Math.random() * AUTO_REPLIES.length)], created_at: new Date().toISOString(),
+      };
+      db.messages.push(reply);
+      emit(reply);
+    }, 2500);
+  }
+}
+
+// ---------- Constructeur de requêtes ----------
+class Query implements PromiseLike<Result> {
+  private filters: ((r: Row) => boolean)[] = [];
+  private sort?: { col: string; asc: boolean };
+  private max?: number;
+  private one = false;
+  private op: 'select' | 'insert' | 'update' = 'select';
+  private payload: Row = {};
+
+  constructor(private table: string) {}
+
+  select() { return this; }
+  eq(col: string, v: any) { this.filters.push((r) => r[col] === v); return this; }
+  neq(col: string, v: any) { this.filters.push((r) => r[col] !== v); return this; }
+  gte(col: string, v: any) { this.filters.push((r) => r[col] >= v); return this; }
+  order(col: string, opts?: { ascending?: boolean }) { this.sort = { col, asc: opts?.ascending !== false }; return this; }
+  limit(n: number) { this.max = n; return this; }
+  single() { this.one = true; return this; }
+  insert(row: Row) { this.op = 'insert'; this.payload = row; return this; }
+  update(fields: Row) { this.op = 'update'; this.payload = fields; return this; }
+
+  private run(): Result {
+    if (this.op === 'insert') return this.runInsert();
+    if (this.op === 'update') {
+      const target = this.table === 'profiles' ? db.profiles : db[this.table];
+      const mine = source(this.table).map((r) => r.id);
+      for (const r of target.filter((x) => mine.includes(x.id) && this.filters.every((f) => f(x)))) Object.assign(r, this.payload);
+      return { data: null, error: null };
+    }
+    let rows = source(this.table).filter((r) => this.filters.every((f) => f(r)));
+    if (this.sort) {
+      const { col, asc } = this.sort;
+      rows = [...rows].sort((a, b) => (a[col] < b[col] ? -1 : a[col] > b[col] ? 1 : 0) * (asc ? 1 : -1));
+    }
+    if (this.max) rows = rows.slice(0, this.max);
+    rows = rows.map((r) => ({ ...r }));
+    if (this.one) return rows[0] ? { data: rows[0], error: null } : { data: null, error: { message: 'Introuvable' } };
+    return { data: rows, error: null };
+  }
+
+  private runInsert(): Result {
+    const now = new Date().toISOString();
+    if (this.table === 'trips') {
+      const row = { id: uid(), status: 'ouvert', ...this.payload, traveler_id: ME };
+      db.trips.push(row);
+      return { data: row, error: null };
+    }
+    if (this.table === 'requests') {
+      if (db.requests.some((r) => r.trip_id === this.payload.trip_id && r.sender_id === ME)) {
+        return { data: null, error: { message: 'Doublon', code: '23505' } };
+      }
+      const row = { id: uid(), status: 'en_attente', created_at: now, updated_at: now, ...this.payload, sender_id: ME };
+      db.requests.push(row);
+      // Démo : le voyageur accepte tout seul au bout de quelques secondes.
+      setTimeout(() => {
+        if (row.status === 'en_attente') { row.status = 'acceptee'; row.updated_at = new Date().toISOString(); }
+      }, 6000);
+      return { data: row, error: null };
+    }
+    if (this.table === 'messages') {
+      const row = { id: uid(), is_system: false, body: null, photo_path: null, created_at: now, ...this.payload, author_id: ME };
+      addMessage(row);
+      return { data: { ...row }, error: null };
+    }
+    return { data: null, error: { message: 'Table inconnue' } };
+  }
+
+  then<A = Result, B = never>(ok?: ((v: Result) => A | PromiseLike<A>) | null, ko?: ((e: any) => B | PromiseLike<B>) | null) {
+    return new Promise<Result>((resolve) => setTimeout(() => resolve(this.run()), 180)).then(ok, ko);
+  }
+}
+
+// ---------- RPC ----------
+function rpc(name: string, args: Row): Promise<Result> {
+  const fail = (message: string) => ({ data: null, error: { message } });
+  const res = (() => {
+    const r = db.requests.find((x) => x.id === args.p_request_id);
+    if (!r) return fail('Demande introuvable');
+    const t = db.trips.find((x) => x.id === r.trip_id)!;
+    const now = new Date().toISOString();
+    const system = (body: string) =>
+      addMessage({ id: uid(), request_id: r.id, author_id: ME, body, photo_path: null, is_system: true, created_at: now });
+
+    switch (name) {
+      case 'respond_request':
+        if (t.traveler_id !== ME || r.status !== 'en_attente') return fail('Demande introuvable ou déjà traitée');
+        r.status = args.p_accept ? 'acceptee' : 'refusee';
+        break;
+      case 'cancel_request':
+        if (r.sender_id !== ME || !['en_attente', 'acceptee'].includes(r.status)) return fail('Demande non annulable');
+        r.status = 'annulee';
+        break;
+      case 'mark_handed_over':
+        if (t.traveler_id !== ME || r.status !== 'acceptee') return fail('Action impossible sur cette demande');
+        if (!db.messages.some((m) => m.request_id === r.id && m.author_id === ME && m.photo_path)) {
+          return fail("Envoyez d'abord la photo du contenu de l'enveloppe");
+        }
+        r.status = 'remise';
+        system('Le voyageur a récupéré le document.');
+        break;
+      case 'mark_delivered':
+        if (r.sender_id !== ME || r.status !== 'remise') return fail('Action impossible sur cette demande');
+        r.status = 'livree';
+        system('Document bien arrivé. Merci !');
+        break;
+      default:
+        return fail('Fonction inconnue');
+    }
+    r.updated_at = now;
+    return { data: null, error: null };
+  })();
+  return new Promise((resolve) => setTimeout(() => resolve(res), 200));
+}
+
+// ---------- Auth ----------
+let session: any = null;
+const authListeners = new Set<(event: string, s: any) => void>();
+const setSession = (s: any, event: string) => {
+  session = s;
+  for (const cb of authListeners) cb(event, s);
+};
+
+// ---------- Stockage ----------
+const photos = new Map<string, string>();
+
+export function createDemoClient(): any {
+  return {
+    auth: {
+      getSession: async () => ({ data: { session }, error: null }),
+      onAuthStateChange: (cb: (event: string, s: any) => void) => {
+        authListeners.add(cb);
+        return { data: { subscription: { unsubscribe: () => authListeners.delete(cb) } } };
+      },
+      signInWithOtp: async () => ({ data: {}, error: null }),
+      verifyOtp: async ({ email, token }: { email: string; token: string }) => {
+        if (!/^\d{6}$/.test(token)) return { data: null, error: { message: 'Code invalide' } };
+        setSession({ user: { id: ME, email } }, 'SIGNED_IN');
+        return { data: { session }, error: null };
+      },
+      signOut: async () => {
+        setSession(null, 'SIGNED_OUT');
+        return { error: null };
+      },
+      startAutoRefresh: () => {},
+      stopAutoRefresh: () => {},
+    },
+    from: (table: string) => new Query(table),
+    rpc,
+    channel: () => {
+      const l: Listener = { cb: () => {} };
+      const ch = {
+        on: (_t: string, opts: { filter?: string }, cb: Listener['cb']) => {
+          l.filter = opts.filter;
+          l.cb = cb;
+          return ch;
+        },
+        subscribe: () => {
+          listeners.add(l);
+          (ch as any)._l = l;
+          return ch;
+        },
+      };
+      return ch;
+    },
+    removeChannel: (ch: any) => {
+      if (ch?._l) listeners.delete(ch._l);
+    },
+    storage: {
+      from: () => ({
+        upload: async (path: string, bytes: ArrayBuffer) => {
+          photos.set(path, URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' })));
+          return { data: { path }, error: null };
+        },
+        createSignedUrl: async (path: string) => ({ data: { signedUrl: photos.get(path) ?? null }, error: null }),
+      }),
+    },
+  };
+}

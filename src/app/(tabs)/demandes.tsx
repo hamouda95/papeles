@@ -1,9 +1,10 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 
 import { Badge, Button, Card, Chip, ChipRow, Empty, ErrorText, Muted, Screen, Title } from '@/components/ui';
 import { colors, space } from '@/constants/theme';
+import { confirmAction } from '@/lib/confirm';
 import { formatDate, modeEmoji } from '@/lib/places';
 import { supabase } from '@/lib/supabase';
 import type { MyRequestRow, RequestStatus } from '@/lib/types';
@@ -47,18 +48,16 @@ export default function Demandes() {
   }
 
   function cancel(id: string) {
-    Alert.alert('Annuler cette demande ?', undefined, [
-      { text: 'Non', style: 'cancel' },
-      {
-        text: 'Oui, annuler',
-        style: 'destructive',
-        onPress: async () => {
-          const { error } = await supabase.rpc('cancel_request', { p_request_id: id });
-          if (error) setError(error.message);
-          else load();
-        },
+    confirmAction(
+      'Annuler cette demande ?',
+      undefined,
+      async () => {
+        const { error } = await supabase.rpc('cancel_request', { p_request_id: id });
+        if (error) setError(error.message);
+        else load();
       },
-    ]);
+      'Oui, annuler',
+    );
   }
 
   const visible = rows.filter((r) => r.direction === tab);

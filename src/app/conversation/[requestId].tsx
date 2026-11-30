@@ -1,13 +1,14 @@
 import * as ImagePicker from 'expo-image-picker';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, Text, View } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Platform, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { MessagePhoto } from '@/components/message-photo';
 import { Badge, Button, Card, ErrorText, Input, Muted } from '@/components/ui';
 import { colors, radius, space } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
+import { confirmAction } from '@/lib/confirm';
 import { formatDate, modeEmoji } from '@/lib/places';
 import { supabase } from '@/lib/supabase';
 import type { Message, MyRequestRow } from '@/lib/types';
@@ -116,17 +117,11 @@ export default function Conversation() {
   }
 
   function confirm(title: string, message: string, rpc: 'mark_handed_over' | 'mark_delivered') {
-    Alert.alert(title, message, [
-      { text: 'Annuler', style: 'cancel' },
-      {
-        text: 'Confirmer',
-        onPress: async () => {
-          const { error } = await supabase.rpc(rpc, { p_request_id: requestId });
-          if (error) setError(error.message);
-          else loadRequest();
-        },
-      },
-    ]);
+    confirmAction(title, message, async () => {
+      const { error } = await supabase.rpc(rpc, { p_request_id: requestId });
+      if (error) setError(error.message);
+      else loadRequest();
+    });
   }
 
   const canWrite = req && ['acceptee', 'remise'].includes(req.status);

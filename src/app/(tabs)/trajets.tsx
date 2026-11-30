@@ -1,10 +1,11 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 
 import { TripCard } from '@/components/trip-card';
 import { Badge, Button, Empty, ErrorText, Screen, Title } from '@/components/ui';
 import { colors, space } from '@/constants/theme';
+import { confirmAction } from '@/lib/confirm';
 import { toIsoDate } from '@/lib/places';
 import { supabase } from '@/lib/supabase';
 import type { Trip } from '@/lib/types';
@@ -35,18 +36,16 @@ export default function MesTrajets() {
   );
 
   function cancelTrip(trip: Trip) {
-    Alert.alert('Annuler ce trajet ?', `${trip.from_city} → ${trip.to_city}`, [
-      { text: 'Non', style: 'cancel' },
-      {
-        text: 'Oui, annuler',
-        style: 'destructive',
-        onPress: async () => {
-          const { error } = await supabase.from('trips').update({ status: 'annule' }).eq('id', trip.id);
-          if (error) setError(error.message);
-          else load();
-        },
+    confirmAction(
+      'Annuler ce trajet ?',
+      `${trip.from_city} → ${trip.to_city}`,
+      async () => {
+        const { error } = await supabase.from('trips').update({ status: 'annule' }).eq('id', trip.id);
+        if (error) setError(error.message);
+        else load();
       },
-    ]);
+      'Oui, annuler',
+    );
   }
 
   return (

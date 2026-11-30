@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, View } from 'react-native';
 
-import { Button, ErrorText, Input, Label, Muted, Screen, Title } from '@/components/ui';
+import { Button, Card, ErrorText, Input, Label, Muted, Screen, Title } from '@/components/ui';
 import { APP_NAME, PITCH, SLOGAN } from '@/constants/brand';
-import { space } from '@/constants/theme';
-import { supabase } from '@/lib/supabase';
+import { colors, space } from '@/constants/theme';
+import { DEMO, supabase } from '@/lib/supabase';
 
 // Connexion sans mot de passe : on reçoit un code à 6 chiffres par e-mail.
 // (Le SMS viendra plus tard : il nécessite un fournisseur payant type Twilio.)
@@ -50,6 +50,11 @@ export default function Connexion() {
         <View style={{ height: space.xxl }} />
         <Title subtitle={SLOGAN}>{APP_NAME}</Title>
         <Muted>{PITCH}</Muted>
+        {DEMO ? (
+          <Card style={{ backgroundColor: colors.warningSoft, borderColor: colors.warningSoft }}>
+            <Muted>Version de démonstration, données fictives : saisissez n'importe quel e-mail, puis n'importe quel code à 6 chiffres.</Muted>
+          </Card>
+        ) : null}
 
         {step === 'email' ? (
           <View style={{ gap: space.md }}>

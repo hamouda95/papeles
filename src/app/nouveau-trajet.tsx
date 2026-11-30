@@ -64,10 +64,23 @@ export default function NouveauTrajet() {
 
       <View style={{ gap: space.sm }}>
         <Label>Date du voyage</Label>
+        {Platform.OS === 'web' ? (
+          // Le sélecteur natif n'existe pas sur le web : on propose les 30 prochains jours.
+          <ChipRow>
+            {Array.from({ length: 30 }, (_, i) => {
+              const d = new Date();
+              d.setDate(d.getDate() + i + 1);
+              const value = toIsoDate(d);
+              return (
+                <Chip key={value} label={formatDate(value)} selected={toIsoDate(date) === value} onPress={() => setDate(d)} />
+              );
+            })}
+          </ChipRow>
+        ) : null}
         {Platform.OS === 'android' ? (
           <Button title={formatDate(toIsoDate(date))} variant="secondary" onPress={() => setShowPicker(true)} />
         ) : null}
-        {showPicker ? (
+        {showPicker && Platform.OS !== 'web' ? (
           <DateTimePicker
             value={date}
             mode="date"

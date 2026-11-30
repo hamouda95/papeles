@@ -43,7 +43,9 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
-    "test:db": "node supabase/tests/rls.test.mjs supabase/migrations/*.sql"
+    "test:db": "node supabase/tests/rls.test.mjs supabase/migrations/*.sql",
+    "web:demo": "EXPO_PUBLIC_DEMO=1 expo start --web",
+    "build:demo": "EXPO_PUBLIC_DEMO=1 expo export --platform web --output-dir dist-demo && node scripts/web-preview.mjs dist-demo"
   },
   "private": true
 }

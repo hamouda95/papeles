@@ -1,15 +1,15 @@
 {
   "expo": {
-    "name": "Relais Docs",
-    "slug": "relais-docs",
+    "name": "Papeles",
+    "slug": "papeles",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "relaisdocs",
+    "scheme": "papeles",
     "userInterfaceStyle": "light",
     "ios": {
       "icon": "./assets/expo.icon",
-      "bundleIdentifier": "com.relaisdocs.app",
+      "bundleIdentifier": "com.papeles.app",
       "supportsTablet": false
     },
     "android": {
@@ -20,7 +20,7 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.relaisdocs.app"
+      "package": "com.papeles.app"
     },
     "web": {
       "output": "server",
@@ -40,7 +40,7 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "Relais Docs utilise l'appareil photo pour photographier le contenu de l'enveloppe au moment de la remise.",
+          "cameraPermission": "Papeles utilise l'appareil photo pour photographier le contenu de l'enveloppe au moment de la remise.",
           "photosPermission": false,
           "microphonePermission": false
         }

@@ -1,4 +1,6 @@
-# Relais Docs (nom provisoire)
+# Papeles
+
+> **Vos papiers voyagent avec ceux qui partent.**
 
 Application mobile qui met en relation des **voyageurs bénévoles** et des personnes qui veulent faire porter
 quelques **feuilles A4** de la France vers le Maghreb.
@@ -19,7 +21,7 @@ Stack : **Expo SDK 58** (React Native, Expo Router, TypeScript) + **Supabase** (
 ## Démarrer (Mac)
 
 ```bash
-git clone <url-du-repo> && cd relais-docs
+git clone https://github.com/hamouda95/papeles.git && cd papeles
 npm install
 cp .env.example .env        # puis remplir avec les clés Supabase
 npx expo start              # scanner le QR code avec l'app Expo Go sur le téléphone

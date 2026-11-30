@@ -1,6 +1,7 @@
 import { Text, View } from 'react-native';
 
 import { Badge, Button, Card, Label, Muted, Screen, Title } from '@/components/ui';
+import { APP_NAME, SLOGAN } from '@/constants/brand';
 import { colors, space } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 
@@ -43,6 +44,10 @@ export default function Profil() {
       </Card>
 
       <Button title="Se déconnecter" variant="secondary" onPress={signOut} />
+
+      <Muted style={{ textAlign: 'center' }}>
+        {APP_NAME} · {SLOGAN}
+      </Muted>
     </Screen>
   );
 }

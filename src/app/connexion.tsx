@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, View } from 'react-native';
 
 import { Button, ErrorText, Input, Label, Muted, Screen, Title } from '@/components/ui';
+import { APP_NAME, PITCH, SLOGAN } from '@/constants/brand';
 import { space } from '@/constants/theme';
 import { supabase } from '@/lib/supabase';
 
@@ -47,9 +48,8 @@ export default function Connexion() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen>
         <View style={{ height: space.xxl }} />
-        <Title subtitle="Faites voyager vos documents avec des voyageurs bénévoles, de la France vers le Maghreb.">
-          Relais Docs
-        </Title>
+        <Title subtitle={SLOGAN}>{APP_NAME}</Title>
+        <Muted>{PITCH}</Muted>
 
         {step === 'email' ? (
           <View style={{ gap: space.md }}>

@@ -1,5 +1,5 @@
 -- =====================================================================
--- Relais Docs — schéma initial
+-- Papeles — schéma initial
 -- Principe : les clients ne lisent JAMAIS directement les tables des
 -- autres utilisateurs. Ils passent par deux vues (trip_search,
 -- my_requests) qui n'exposent que les initiales avant acceptation,

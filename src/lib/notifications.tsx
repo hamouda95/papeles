@@ -21,6 +21,7 @@ type NotificationsState = {
   dismissLatest: () => void;
   markAllRead: () => Promise<void>;
   markRequestRead: (requestId: string) => Promise<void>;
+  setActiveRequest: (requestId: string | null) => void; // conversation affichée à l'écran
 };
 
 const NotificationsContext = createContext<NotificationsState | null>(null);
@@ -35,6 +36,7 @@ export function NotificationsProvider({ children }: PropsWithChildren) {
   const [tripsVersion, setTripsVersion] = useState(0);
   const tripsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const activeRequest = useRef<string | null>(null);
 
   const refreshCount = useCallback(async () => {
     if (!userId) return setUnread(0);
@@ -55,12 +57,14 @@ export function NotificationsProvider({ children }: PropsWithChildren) {
         { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` },
         (payload) => {
           const n = payload.new as AppNotification;
-          setUnread((u) => u + 1);
           setVersion((v) => v + 1);
+          if (n.kind.startsWith('identite')) refreshProfile();
+          // Pas de bannière pour la conversation qu'on est déjà en train de lire
+          if (n.request_id && n.request_id === activeRequest.current) return;
+          setUnread((u) => u + 1);
           setLatest(n);
           if (hideTimer.current) clearTimeout(hideTimer.current);
           hideTimer.current = setTimeout(() => setLatest(null), 6000);
-          if (n.kind.startsWith('identite')) refreshProfile();
         },
       )
       .subscribe();
@@ -91,6 +95,10 @@ export function NotificationsProvider({ children }: PropsWithChildren) {
     };
   }, [userId, refreshCount, refreshProfile]);
 
+  const setActiveRequest = useCallback((id: string | null) => {
+    activeRequest.current = id;
+  }, []);
+
   const markAllRead = useCallback(async () => {
     if (!userId) return;
     setUnread(0);
@@ -112,7 +120,9 @@ export function NotificationsProvider({ children }: PropsWithChildren) {
 
   return (
     <NotificationsContext.Provider
-      value={{ unread, latest, version, tripsVersion, dismissLatest: () => setLatest(null), markAllRead, markRequestRead }}>
+      value={{ unread, latest, version, tripsVersion, dismissLatest: () => setLatest(null), markAllRead, markRequestRead,
+        setActiveRequest,
+      }}>
       {children}
     </NotificationsContext.Provider>
   );

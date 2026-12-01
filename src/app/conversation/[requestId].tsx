@@ -1,9 +1,24 @@
+import {
+  RecordingPresets,
+  requestRecordingPermissionsAsync,
+  setAudioModeAsync,
+  useAudioRecorder,
+  useAudioRecorderState,
+} from 'expo-audio';
+import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import {
+  ATTACHMENTS_BUCKET,
+  AudioBubble,
+  DeletedAttachment,
+  formatDuration,
+  PdfBubble,
+} from '@/components/attachment-bubbles';
 import { MeetingCard } from '@/components/meeting-card';
 import { MessagePhoto } from '@/components/message-photo';
 import { Badge, Button, Card, ErrorText, Input, Muted } from '@/components/ui';
@@ -14,6 +29,9 @@ import { useNotifications } from '@/lib/notifications';
 import { formatDate, modeEmoji } from '@/lib/places';
 import { supabase } from '@/lib/supabase';
 import type { Message, MyRequestRow } from '@/lib/types';
+
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
+const MAX_VOICE_MS = 120_000;
 
 export default function Conversation() {
   const { requestId } = useLocalSearchParams<{ requestId: string }>();
@@ -26,7 +44,13 @@ export default function Conversation() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const listRef = useRef<FlatList<Message>>(null);
-  const { version, markRequestRead } = useNotifications();
+  const { version, markRequestRead, setActiveRequest } = useNotifications();
+
+  // Tant que la conversation est ouverte, ses nouvelles notifications n'affichent pas de bannière
+  useEffect(() => {
+    setActiveRequest(requestId);
+    return () => setActiveRequest(null);
+  }, [requestId, setActiveRequest]);
 
   // Les notifications de cette conversation sont lues dès qu'on l'a sous les yeux
   useEffect(() => {
@@ -71,6 +95,15 @@ export default function Conversation() {
           if (msg.is_system) loadRequest();
         },
       )
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'messages', filter: `request_id=eq.${requestId}` },
+        (payload) => {
+          // ex. pièce jointe supprimée après la livraison
+          const msg = payload.new as Message;
+          setMessages((prev) => prev.map((m) => (m.id === msg.id ? msg : m)));
+        },
+      )
       .subscribe();
 
     return () => {
@@ -78,7 +111,7 @@ export default function Conversation() {
     };
   }, [requestId, loadRequest]);
 
-  async function insertMessage(fields: { body?: string; photo_path?: string }) {
+  async function insertMessage(fields: Partial<Message>) {
     const { data, error } = await supabase
       .from('messages')
       .insert({ request_id: requestId, author_id: myId, ...fields })
@@ -129,6 +162,91 @@ export default function Conversation() {
       setSending(false);
     }
   }
+
+  async function uploadAttachment(uri: string, extension: string, contentType: string) {
+    const path = `${requestId}/${Date.now()}.${extension}`;
+    const bytes = await (await fetch(uri)).arrayBuffer();
+    const { error } = await supabase.storage.from(ATTACHMENTS_BUCKET).upload(path, bytes, { contentType, upsert: false });
+    if (error) throw error;
+    return { path, size: bytes.byteLength };
+  }
+
+  // 📎 Envoi d'un PDF (10 Mo max)
+  async function sendPdf() {
+    setError(null);
+    const result = await DocumentPicker.getDocumentAsync({ type: 'application/pdf', copyToCacheDirectory: true });
+    if (result.canceled) return;
+    const file = result.assets[0];
+    if (file.size && file.size > MAX_FILE_BYTES) {
+      setError('Ce PDF dépasse 10 Mo.');
+      return;
+    }
+    setSending(true);
+    try {
+      const { path, size } = await uploadAttachment(file.uri, 'pdf', 'application/pdf');
+      await insertMessage({
+        attachment_path: path,
+        attachment_type: 'pdf',
+        attachment_name: (file.name || 'document.pdf').slice(0, 120),
+        attachment_size: size,
+      });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  // 🎤 Message vocal (2 min max)
+  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const recorderState = useAudioRecorderState(recorder, 250);
+  const recordingSeconds = (recorderState.durationMillis ?? 0) / 1000;
+
+  async function startRecording() {
+    setError(null);
+    const perm = await requestRecordingPermissionsAsync();
+    if (!perm.granted) {
+      setError('Autorisez le micro dans les réglages pour envoyer un message vocal.');
+      return;
+    }
+    await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+    await recorder.prepareToRecordAsync();
+    recorder.record();
+  }
+
+  async function stopRecording(send: boolean) {
+    const duration = recorderState.durationMillis ?? 0;
+    await recorder.stop();
+    await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
+    const uri = recorder.uri;
+    if (!send || !uri) return;
+    if (duration < 800) {
+      setError('Message trop court : maintenez l’enregistrement au moins une seconde.');
+      return;
+    }
+    setSending(true);
+    try {
+      const isWeb = Platform.OS === 'web';
+      const { path, size } = await uploadAttachment(uri, isWeb ? 'webm' : 'm4a', isWeb ? 'audio/webm' : 'audio/mp4');
+      await insertMessage({
+        attachment_path: path,
+        attachment_type: 'audio',
+        attachment_name: 'Message vocal',
+        attachment_size: size,
+        attachment_duration_ms: Math.min(duration, MAX_VOICE_MS),
+      });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  // Arrêt automatique à 2 minutes
+  useEffect(() => {
+    if (recorderState.isRecording && (recorderState.durationMillis ?? 0) >= MAX_VOICE_MS) stopRecording(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recorderState.durationMillis, recorderState.isRecording]);
 
   function confirm(title: string, message: string, rpc: 'mark_handed_over' | 'mark_delivered') {
     confirmAction(title, message, async () => {
@@ -195,7 +313,8 @@ export default function Conversation() {
 
         <ErrorText message={error} />
 
-        {canWrite ? (
+        {canWrite && recorderState.isRecording ? (
+          // Barre d'enregistrement vocal
           <View
             style={{
               flexDirection: 'row',
@@ -204,15 +323,28 @@ export default function Conversation() {
               borderTopWidth: 1,
               borderColor: colors.border,
               backgroundColor: colors.surface,
+              alignItems: 'center',
+            }}>
+            <Text style={{ color: colors.danger, fontSize: 18 }}>●</Text>
+            <Text style={{ flex: 1, fontSize: 16, fontWeight: '600', color: colors.text }}>
+              {formatDuration(recordingSeconds)} <Text style={{ color: colors.textMuted, fontWeight: '400' }}>/ 2:00</Text>
+            </Text>
+            <Button title="Annuler" variant="secondary" onPress={() => stopRecording(false)} style={{ minHeight: 44 }} />
+            <Button title="Envoyer" onPress={() => stopRecording(true)} style={{ minHeight: 44 }} />
+          </View>
+        ) : canWrite ? (
+          <View
+            style={{
+              flexDirection: 'row',
+              gap: space.xs,
+              padding: space.md,
+              borderTopWidth: 1,
+              borderColor: colors.border,
+              backgroundColor: colors.surface,
               alignItems: 'flex-end',
             }}>
-            <Pressable
-              onPress={sendPhoto}
-              disabled={sending}
-              accessibilityLabel="Envoyer une photo"
-              style={{ padding: 12, borderRadius: radius.md, backgroundColor: colors.primarySoft }}>
-              <Text style={{ fontSize: 18 }}>📷</Text>
-            </Pressable>
+            <IconButton label="Joindre un PDF" glyph="📎" onPress={sendPdf} disabled={sending} />
+            <IconButton label="Envoyer une photo" glyph="📷" onPress={sendPhoto} disabled={sending} />
             <Input
               value={text}
               onChangeText={setText}
@@ -221,7 +353,11 @@ export default function Conversation() {
               maxLength={1000}
               style={{ flex: 1, maxHeight: 120, paddingVertical: 10 }}
             />
-            <Button title="Envoyer" onPress={sendText} loading={sending} disabled={!text.trim()} style={{ minHeight: 44 }} />
+            {text.trim() ? (
+              <Button title="Envoyer" onPress={sendText} loading={sending} style={{ minHeight: 44 }} />
+            ) : (
+              <IconButton label="Enregistrer un message vocal" glyph="🎤" onPress={startRecording} disabled={sending} filled />
+            )}
           </View>
         ) : (
           <Muted style={{ textAlign: 'center', padding: space.md }}>Cette conversation est terminée.</Muted>
@@ -286,6 +422,9 @@ function Bubble({ message, mine }: { message: Message; mine: boolean }) {
         gap: space.xs,
       }}>
       {message.photo_path ? <MessagePhoto path={message.photo_path} /> : null}
+      {message.attachment_type && message.attachment_deleted_at ? <DeletedAttachment message={message} mine={mine} /> : null}
+      {message.attachment_type === 'pdf' && !message.attachment_deleted_at ? <PdfBubble message={message} mine={mine} /> : null}
+      {message.attachment_type === 'audio' && !message.attachment_deleted_at ? <AudioBubble message={message} mine={mine} /> : null}
       {message.body ? (
         <Text style={{ color: mine ? '#fff' : colors.text, fontSize: 16, paddingHorizontal: space.xs }}>{message.body}</Text>
       ) : null}
@@ -293,5 +432,26 @@ function Bubble({ message, mine }: { message: Message; mine: boolean }) {
         {time}
       </Text>
     </View>
+  );
+}
+
+function IconButton(props: { glyph: string; label: string; onPress: () => void; disabled?: boolean; filled?: boolean }) {
+  return (
+    <Pressable
+      onPress={props.onPress}
+      disabled={props.disabled}
+      accessibilityRole="button"
+      accessibilityLabel={props.label}
+      style={({ pressed }) => ({
+        width: 46,
+        height: 46,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: radius.md,
+        backgroundColor: props.filled ? colors.primary : colors.primarySoft,
+        opacity: pressed || props.disabled ? 0.6 : 1,
+      })}>
+      <Text style={{ fontSize: 18 }}>{props.glyph}</Text>
+    </Pressable>
   );
 }

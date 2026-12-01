@@ -19,6 +19,9 @@ Stack : **Expo SDK 58** (React Native, Expo Router, TypeScript) + **Supabase** (
 - **Suivi** : en attente → acceptée → remise → livrée (confirmée par l'expéditeur)
 - **Rendez-vous** : lieu public suggéré (gares, aéroports de la ville de départ), jour et heure ; l'autre confirme
 - **Vérification d'identité** : pièce + selfie, validation manuelle par l'équipe → badge « Identité vérifiée »
+- **Messagerie** : texte, photo, **PDF** (10 Mo max) et **messages vocaux** (2 min max) ;
+  les PDF et vocaux sont **supprimés automatiquement dès la livraison confirmée** (fonction Edge `purge`)
+- **Temps réel** : recherche, trajets, demandes et conversations se mettent à jour instantanément
 - **Soutenir Papeles** : écran de dons (Profil + après une livraison), paiement à brancher
 
 ## Démarrer (Mac)

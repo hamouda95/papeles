@@ -37,6 +37,12 @@ export type Message = {
   author_id: string;
   body: string | null;
   photo_path: string | null;
+  attachment_path: string | null;
+  attachment_type: 'pdf' | 'audio' | null;
+  attachment_name: string | null;
+  attachment_size: number | null;
+  attachment_duration_ms: number | null;
+  attachment_deleted_at: string | null;
   is_system: boolean;
   created_at: string;
 };

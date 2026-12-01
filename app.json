@@ -44,6 +44,12 @@
           "photosPermission": false,
           "microphonePermission": false
         }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Papeles utilise le micro pour enregistrer les messages vocaux envoyés dans la conversation."
+        }
       ]
     ],
     "experiments": {

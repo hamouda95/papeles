@@ -105,11 +105,12 @@ function source(table: string): Row[] {
 }
 
 // ---------- Temps réel simulé ----------
-type Listener = { table?: string; filter?: string; cb: (payload: { new: Row }) => void };
+type Listener = { event?: string; table?: string; filter?: string; cb: (payload: { new: Row }) => void };
 const listeners = new Set<Listener>();
-function emit(table: string, row: Row) {
+function emit(table: string, row: Row, event = 'INSERT') {
   for (const l of listeners) {
     if (l.table !== table) continue;
+    if (l.event && l.event !== '*' && l.event !== event) continue;
     const m = l.filter?.match(/^(\w+)=eq\.(.+)$/);
     if (!m || String(row[m[1]]) === m[2]) l.cb({ new: row });
   }
@@ -272,6 +273,12 @@ function rpc(name: string, args: Row): Promise<Result> {
         if (r.sender_id !== ME || r.status !== 'remise') return fail('Action impossible sur cette demande');
         r.status = 'livree';
         system('Document bien arrivé. Merci !');
+        // Démo : comme la vraie fonction « purge », les vocaux et PDF sont supprimés
+        for (const m of db.messages.filter((x) => x.request_id === r.id && x.attachment_type && !x.attachment_deleted_at)) {
+          m.attachment_path = null;
+          m.attachment_deleted_at = now;
+          emit('messages', { ...m }, 'UPDATE');
+        }
         break;
       case 'propose_meeting': {
         if (r.status !== 'acceptee') return fail('Le rendez-vous se fixe une fois la demande acceptée');
@@ -339,24 +346,22 @@ export function createDemoClient(): any {
     from: (table: string) => new Query(table),
     rpc,
     channel: () => {
-      const l: Listener = { cb: () => {} };
+      const mine: Listener[] = [];
       const ch = {
-        on: (_t: string, opts: { table?: string; filter?: string }, cb: Listener['cb']) => {
-          l.table = opts.table;
-          l.filter = opts.filter;
-          l.cb = cb;
+        on: (_t: string, opts: { event?: string; table?: string; filter?: string }, cb: Listener['cb']) => {
+          mine.push({ event: opts.event, table: opts.table, filter: opts.filter, cb });
           return ch;
         },
         subscribe: () => {
-          listeners.add(l);
-          (ch as any)._l = l;
+          mine.forEach((l) => listeners.add(l));
+          (ch as any)._ls = mine;
           return ch;
         },
       };
       return ch;
     },
     removeChannel: (ch: any) => {
-      if (ch?._l) listeners.delete(ch._l);
+      (ch?._ls ?? []).forEach((l: Listener) => listeners.delete(l));
     },
     storage: {
       from: () => ({

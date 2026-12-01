@@ -265,3 +265,30 @@ if (process.argv.length > 7) {
   flags.length === 2 && flags[0] === true && flags[1] === false
     ? ok('2 messages rapprochés → 2 notifications, 1 seul e-mail') : fail('flags ' + JSON.stringify(flags));
 }
+
+// ---------------- Pièces jointes (vocal, PDF) ----------------
+if (process.argv.length > 9) {
+  console.log('  — pièces jointes —');
+  const reqP = (await as(B, `select id from my_requests where from_city = 'Lyon'`)).rows[0].id;
+  await as(B, `insert into storage.objects (bucket_id, name) values ('pieces-jointes', '${reqP}/scan.pdf')`);
+  await as(B, `insert into messages (request_id, author_id, attachment_path, attachment_type, attachment_name, attachment_size)
+               values ('${reqP}','${B}','${reqP}/scan.pdf','pdf','acte-naissance.pdf', 120000)`);
+  ok('B envoie un PDF dans la conversation');
+  await as(A, `insert into messages (request_id, author_id, attachment_path, attachment_type, attachment_name, attachment_duration_ms)
+               values ('${reqP}','${A}','${reqP}/vocal.m4a','audio','vocal.m4a', 8000)`);
+  ok('A envoie un message vocal');
+  const notif = (await as(A, `select body from notifications where kind='message' and request_id='${reqP}' order by created_at desc limit 1`)).rows[0];
+  const notifB = (await as(B, `select body from notifications where kind='message' and request_id='${reqP}' order by created_at desc limit 1`)).rows[0];
+  notif?.body === '📄 acte-naissance.pdf' && notifB?.body === '🎤 Message vocal'
+    ? ok('notifications : « 📄 acte-naissance.pdf » et « 🎤 Message vocal »') : fail('notif : ' + JSON.stringify([notif, notifB]));
+  (await as(C, `select * from storage.objects where bucket_id='pieces-jointes'`)).rows.length === 0
+    ? ok('un tiers ne voit pas les pièces jointes') : fail('pièce jointe visible par C');
+  await expectError('un tiers ne peut pas déposer de pièce jointe', () =>
+    as(C, `insert into storage.objects (bucket_id, name) values ('pieces-jointes', '${reqP}/x.pdf')`));
+  await expectError('pièce jointe hors du dossier de la demande refusée', () =>
+    as(B, `insert into messages (request_id, author_id, attachment_path, attachment_type, attachment_name) values ('${reqP}','${B}','autre/x.pdf','pdf','x.pdf')`));
+  await expectError('impossible de forger un « fichier supprimé »', () =>
+    as(B, `insert into messages (request_id, author_id, attachment_type, attachment_name, attachment_deleted_at) values ('${reqP}','${B}','pdf','x.pdf', now())`));
+  await expectError('type de pièce jointe inconnu refusé', () =>
+    as(B, `insert into messages (request_id, author_id, attachment_path, attachment_type, attachment_name) values ('${reqP}','${B}','${reqP}/x.exe','exe','x.exe')`));
+}

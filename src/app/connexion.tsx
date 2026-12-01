@@ -1,19 +1,28 @@
-import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, View } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
+import { useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, KeyboardAvoidingView, Platform, View } from 'react-native';
 
 import { Button, Card, ErrorText, Input, Label, Muted, Screen, Title } from '@/components/ui';
 import { APP_NAME, PITCH, SLOGAN } from '@/constants/brand';
 import { colors, space } from '@/constants/theme';
+import { extractCode } from '@/lib/otp';
 import { DEMO, supabase } from '@/lib/supabase';
 
 // Connexion sans mot de passe : on reçoit un code à 6 chiffres par e-mail.
-// (Le SMS viendra plus tard : il nécessite un fournisseur payant type Twilio.)
+// Pour simplifier la saisie :
+//  - iPhone : suggestion automatique du code au-dessus du clavier (Mail) + bouton « Coller » natif sans alerte
+//  - Android : le code copié est détecté au retour dans l'app
+//  - partout : bouton « Coller le code », validation automatique dès 6 chiffres
+//  - lien direct /connexion?email=…&code=… (version web)
 export default function Connexion() {
-  const [email, setEmail] = useState('');
-  const [code, setCode] = useState('');
-  const [step, setStep] = useState<'email' | 'code'>('email');
+  const params = useLocalSearchParams<{ email?: string; code?: string }>();
+  const [email, setEmail] = useState(params.email ?? '');
+  const [code, setCode] = useState(extractCode(params.code) ?? '');
+  const [step, setStep] = useState<'email' | 'code'>(params.email && params.code ? 'code' : 'email');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const lastTried = useRef<string | null>(null);
 
   async function sendCode() {
     setError(null);
@@ -28,21 +37,63 @@ export default function Connexion() {
     });
     setLoading(false);
     if (error) setError(error.message);
-    else setStep('code');
+    else {
+      setCode('');
+      lastTried.current = null;
+      setStep('code');
+    }
   }
 
-  async function verifyCode() {
-    setError(null);
-    setLoading(true);
-    const { error } = await supabase.auth.verifyOtp({
-      email: email.trim().toLowerCase(),
-      token: code.trim(),
-      type: 'email',
-    });
-    setLoading(false);
-    if (error) setError('Code incorrect ou expiré.');
-    // Si OK, le layout racine bascule automatiquement vers l'écran suivant.
+  const verifyCode = useCallback(
+    async (value: string) => {
+      setError(null);
+      setLoading(true);
+      const { error } = await supabase.auth.verifyOtp({
+        email: email.trim().toLowerCase(),
+        token: value,
+        type: 'email',
+      });
+      setLoading(false);
+      if (error) setError('Code incorrect ou expiré.');
+      // Si OK, le layout racine bascule automatiquement vers l'écran suivant.
+    },
+    [email],
+  );
+
+  // Validation automatique dès que les 6 chiffres sont là (une seule tentative par code)
+  useEffect(() => {
+    if (step === 'code' && code.length === 6 && lastTried.current !== code) {
+      lastTried.current = code;
+      verifyCode(code);
+    }
+  }, [code, step, verifyCode]);
+
+  // Saisie : on accepte aussi un collage du genre « Votre code : 123456 »
+  function onChangeCode(text: string) {
+    const found = extractCode(text);
+    setCode(found ?? text.replace(/\D/g, '').slice(0, 6));
   }
+
+  const pasteFromClipboard = useCallback(async (silent = false) => {
+    try {
+      const found = extractCode(await Clipboard.getStringAsync());
+      if (found) setCode(found);
+      else if (!silent) setError('Aucun code à 6 chiffres dans le presse-papiers. Copiez-le depuis l’e-mail.');
+    } catch {
+      if (!silent) setError('Impossible de lire le presse-papiers : saisissez le code à la main.');
+    }
+  }, []);
+
+  // Android : quand on revient dans l'app après avoir copié le code, on le colle tout seul.
+  // (Pas sur iPhone : la lecture déclencherait une alerte « Autoriser le collage ? »,
+  //  ni sur le web où le navigateur demande aussi la permission.)
+  useEffect(() => {
+    if (Platform.OS !== 'android' || step !== 'code') return;
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') pasteFromClipboard(true);
+    });
+    return () => sub.remove();
+  }, [step, pasteFromClipboard]);
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -74,18 +125,49 @@ export default function Connexion() {
         ) : (
           <View style={{ gap: space.md }}>
             <Label>Code reçu par e-mail</Label>
-            <Muted>Envoyé à {email}</Muted>
+            <Muted>
+              Envoyé à {email}. Copiez le code dans l'e-mail puis revenez ici : il sera collé et vérifié
+              automatiquement.
+            </Muted>
             <Input
               value={code}
-              onChangeText={setCode}
+              onChangeText={onChangeCode}
               placeholder="123456"
               keyboardType="number-pad"
               autoComplete="one-time-code"
               textContentType="oneTimeCode"
-              maxLength={6}
+              autoFocus
+              style={{ fontSize: 24, letterSpacing: 8, textAlign: 'center', fontWeight: '700' }}
             />
+
+            {Platform.OS === 'ios' && Clipboard.isPasteButtonAvailable ? (
+              // Bouton système d'Apple : colle sans afficher d'alerte de permission
+              <Clipboard.ClipboardPasteButton
+                onPress={(data) => {
+                  if (data.type !== 'text') return;
+                  const found = extractCode(data.text);
+                  if (found) setCode(found);
+                  else setError('Aucun code à 6 chiffres dans le presse-papiers.');
+                }}
+                acceptedContentTypes={['plain-text']}
+                backgroundColor={colors.primarySoft}
+                foregroundColor={colors.primary}
+                cornerStyle="medium"
+                displayMode="iconAndLabel"
+                style={{ height: 50, width: '100%' }}
+              />
+            ) : (
+              <Button title="📋 Coller le code" variant="secondary" onPress={() => pasteFromClipboard()} />
+            )}
+
             <ErrorText message={error} />
-            <Button title="Se connecter" onPress={verifyCode} loading={loading} disabled={code.length < 6} />
+            <Button
+              title="Se connecter"
+              onPress={() => verifyCode(code)}
+              loading={loading}
+              disabled={code.length < 6}
+            />
+            <Button title="Renvoyer un code" variant="secondary" onPress={sendCode} disabled={loading} />
             <Button title="Changer d'adresse" variant="secondary" onPress={() => setStep('email')} />
           </View>
         )}

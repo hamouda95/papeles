@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type PropsWithChildren } from 'react';
+import { AppState } from 'react-native';
 
 import { useAuth } from './auth';
 import { supabase } from './supabase';
@@ -16,6 +17,7 @@ type NotificationsState = {
   unread: number;
   latest: AppNotification | null; // dernière arrivée, pour la bannière
   version: number; // augmente à chaque nouvelle notification : les écrans s'en servent pour se recharger
+  tripsVersion: number; // augmente quand un trajet change n'importe où (signal diffusé par la base)
   dismissLatest: () => void;
   markAllRead: () => Promise<void>;
   markRequestRead: (requestId: string) => Promise<void>;
@@ -25,11 +27,13 @@ const NotificationsContext = createContext<NotificationsState | null>(null);
 
 // Compte les notifications non lues et écoute les nouvelles en temps réel.
 export function NotificationsProvider({ children }: PropsWithChildren) {
-  const { session } = useAuth();
+  const { session, refreshProfile } = useAuth();
   const userId = session?.user.id;
   const [unread, setUnread] = useState(0);
   const [latest, setLatest] = useState<AppNotification | null>(null);
   const [version, setVersion] = useState(0);
+  const [tripsVersion, setTripsVersion] = useState(0);
+  const tripsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const refreshCount = useCallback(async () => {
@@ -56,14 +60,36 @@ export function NotificationsProvider({ children }: PropsWithChildren) {
           setLatest(n);
           if (hideTimer.current) clearTimeout(hideTimer.current);
           hideTimer.current = setTimeout(() => setLatest(null), 6000);
+          if (n.kind.startsWith('identite')) refreshProfile();
         },
       )
       .subscribe();
+
+    // Signal public « trajets modifiés » : on regroupe les rafales (300 ms) avant de recharger
+    const trips = supabase
+      .channel('trips', { config: { private: false } })
+      .on('broadcast', { event: 'changed' }, () => {
+        if (tripsTimer.current) clearTimeout(tripsTimer.current);
+        tripsTimer.current = setTimeout(() => setTripsVersion((v) => v + 1), 300);
+      })
+      .subscribe();
+
+    // Retour au premier plan : la connexion a pu être coupée, on resynchronise tout
+    const appState = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') return;
+      refreshCount();
+      setVersion((v) => v + 1);
+      setTripsVersion((v) => v + 1);
+    });
+
     return () => {
       supabase.removeChannel(channel);
+      supabase.removeChannel(trips);
+      appState.remove();
       if (hideTimer.current) clearTimeout(hideTimer.current);
+      if (tripsTimer.current) clearTimeout(tripsTimer.current);
     };
-  }, [userId, refreshCount]);
+  }, [userId, refreshCount, refreshProfile]);
 
   const markAllRead = useCallback(async () => {
     if (!userId) return;
@@ -86,7 +112,7 @@ export function NotificationsProvider({ children }: PropsWithChildren) {
 
   return (
     <NotificationsContext.Provider
-      value={{ unread, latest, version, dismissLatest: () => setLatest(null), markAllRead, markRequestRead }}>
+      value={{ unread, latest, version, tripsVersion, dismissLatest: () => setLatest(null), markAllRead, markRequestRead }}>
       {children}
     </NotificationsContext.Provider>
   );

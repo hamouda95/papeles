@@ -6,6 +6,7 @@ import { TripCard } from '@/components/trip-card';
 import { Badge, Button, Empty, ErrorText, Screen, Title } from '@/components/ui';
 import { colors, space } from '@/constants/theme';
 import { confirmAction } from '@/lib/confirm';
+import { useNotifications } from '@/lib/notifications';
 import { toIsoDate } from '@/lib/places';
 import { supabase } from '@/lib/supabase';
 import type { Trip } from '@/lib/types';
@@ -14,6 +15,7 @@ export default function MesTrajets() {
   const [trips, setTrips] = useState<Trip[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const { version, tripsVersion } = useNotifications();
 
   const load = useCallback(async () => {
     setError(null);
@@ -32,7 +34,7 @@ export default function MesTrajets() {
   useFocusEffect(
     useCallback(() => {
       load();
-    }, [load]),
+    }, [load, version, tripsVersion]),
   );
 
   function cancelTrip(trip: Trip) {

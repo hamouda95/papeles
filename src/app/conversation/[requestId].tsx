@@ -33,6 +33,7 @@ export default function Conversation() {
     markRequestRead(requestId);
   }, [requestId, version, markRequestRead]);
 
+
   const isTraveler = req?.direction === 'recue';
   const hasMyPhoto = messages.some((m) => m.author_id === myId && m.photo_path);
 
@@ -40,6 +41,11 @@ export default function Conversation() {
     const { data } = await supabase.from('my_requests').select('*').eq('id', requestId).single();
     setReq((data as MyRequestRow) ?? null);
   }, [requestId]);
+
+  // Chaque notification (statut, rendez-vous, remise…) recharge l'en-tête de la demande
+  useEffect(() => {
+    if (version > 0) loadRequest();
+  }, [version, loadRequest]);
 
   useEffect(() => {
     loadRequest();

@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { AppState } from 'react-native';
 
 import { useAuth } from './auth';
+import { registerForPush } from './push';
 import { supabase } from './supabase';
 
 export type AppNotification = {
@@ -50,6 +51,7 @@ export function NotificationsProvider({ children }: PropsWithChildren) {
       return;
     }
     refreshCount();
+    registerForPush();
     const channel = supabase
       .channel(`notifications-${userId}`)
       .on(

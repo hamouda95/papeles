@@ -1,6 +1,7 @@
 import type { Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useState, type PropsWithChildren } from 'react';
 
+import { unregisterPush } from './push';
 import { supabase } from './supabase';
 import type { Profile } from './types';
 
@@ -53,6 +54,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     profile,
     refreshProfile: () => loadProfile(session?.user.id),
     signOut: async () => {
+      await unregisterPush().catch(() => {});
       await supabase.auth.signOut();
     },
   };

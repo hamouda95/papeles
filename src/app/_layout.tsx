@@ -8,6 +8,7 @@ import { colors } from '@/constants/theme';
 import { NotificationBanner } from '@/components/notification-banner';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { NotificationsProvider } from '@/lib/notifications';
+import { usePushNavigation } from '@/lib/push';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -15,6 +16,8 @@ function RootNavigator() {
   const { loading, session, profile } = useAuth();
   const signedIn = !!session;
   const profileComplete = !!profile?.first_name && !!profile?.last_name;
+  // Toucher une notification push ouvre directement le bon écran
+  usePushNavigation(!loading && signedIn && profileComplete);
 
   useEffect(() => {
     if (!loading) SplashScreen.hideAsync();

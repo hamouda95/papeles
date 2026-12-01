@@ -1,8 +1,9 @@
-// Fonction Edge « notify » : envoie l'e-mail correspondant à une notification.
+// Fonction Edge « notify » : envoie la notification push (téléphone) et,
+// si besoin, l'e-mail correspondant à une notification.
 // Appelée par la base (pg_net) juste après la création d'une notification,
 // avec seulement { id }. Elle relit tout dans la base avec la clé service :
 // un appel extérieur ne peut donc pas inventer de contenu, et chaque
-// notification n'est envoyée qu'une fois (emailed_at).
+// notification n'est envoyée qu'une fois (pushed_at, emailed_at).
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import nodemailer from 'npm:nodemailer@6.9.16';
@@ -20,12 +21,64 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const escapeHtml = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
-function linkFor(kind: string, requestId: string | null) {
-  if (requestId && ['message', 'rdv_propose', 'rdv_confirme', 'demande_acceptee', 'document_remis'].includes(kind)) {
-    return { url: `${APP_URL}/conversation/${requestId}`, label: 'Ouvrir la conversation' };
+// Chemin dans l'app (sert au lien de l'e-mail et à l'ouverture de la push)
+function pathFor(kind: string, requestId: string | null) {
+  if (requestId && ['message', 'rdv_propose', 'rdv_confirme', 'demande_acceptee', 'document_remis', 'document_livre'].includes(kind)) {
+    return { path: `/conversation/${requestId}`, label: 'Ouvrir la conversation' };
   }
-  if (kind.startsWith('identite')) return { url: `${APP_URL}/profil`, label: 'Voir mon profil' };
-  return { url: `${APP_URL}/demandes`, label: 'Voir la demande' };
+  if (kind.startsWith('identite') || kind === 'avis_recu') return { path: '/profil', label: 'Voir mon profil' };
+  if (kind === 'alerte_trajet') return { path: '/', label: 'Voir le trajet' };
+  return { path: '/demandes', label: 'Voir la demande' };
+}
+function linkFor(kind: string, requestId: string | null) {
+  const { path, label } = pathFor(kind, requestId);
+  return { url: `${APP_URL}${path}`, label };
+}
+
+type Notif = { id: string; user_id: string; kind: string; request_id: string | null; title: string; body: string };
+
+// Push via le service Expo (qui relaie à FCM pour Android, APNs pour iOS)
+async function sendPush(n: Notif) {
+  const { data: claimed } = await admin
+    .from('notifications')
+    .update({ pushed_at: new Date().toISOString() })
+    .eq('id', n.id)
+    .is('pushed_at', null)
+    .select('id');
+  if (!claimed?.length) return 'already';
+
+  const { data: tokens } = await admin.from('push_tokens').select('token').eq('user_id', n.user_id);
+  if (!tokens?.length) return 'no_device';
+
+  const { path } = pathFor(n.kind, n.request_id);
+  const messages = tokens.map(({ token }) => ({
+    to: token,
+    title: n.title,
+    body: n.body,
+    sound: 'default',
+    channelId: 'default',
+    priority: 'high',
+    data: { url: path, notificationId: n.id, requestId: n.request_id },
+  }));
+  try {
+    const res = await fetch('https://exp.host/--/api/v2/push/send', {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify(messages),
+    });
+    const json = await res.json();
+    const tickets: { status: string; details?: { error?: string } }[] = json?.data ?? [];
+    // Téléphones désinstallés / jetons périmés : on les oublie
+    const dead = tickets
+      .map((t, i) => (t.status === 'error' && t.details?.error === 'DeviceNotRegistered' ? tokens[i].token : null))
+      .filter((t): t is string => !!t);
+    if (dead.length) await admin.from('push_tokens').delete().in('token', dead);
+    if (!res.ok) console.error('Expo push', res.status, JSON.stringify(json));
+    return `sent:${tickets.filter((t) => t.status === 'ok').length}`;
+  } catch (e) {
+    console.error('Échec push', e);
+    return 'error';
+  }
 }
 
 function emailHtml(title: string, body: string, link: { url: string; label: string }) {
@@ -56,14 +109,20 @@ Deno.serve(async (req) => {
 
   const { data: n } = await admin
     .from('notifications')
-    .select('id, user_id, kind, request_id, title, body, send_email, emailed_at')
+    .select('id, user_id, kind, request_id, title, body, send_email, emailed_at, pushed_at')
     .eq('id', id)
     .maybeSingle();
-  if (!n || !n.send_email || n.emailed_at) return Response.json({ skipped: true });
+  if (!n) return Response.json({ skipped: true });
+
+  const push = n.pushed_at ? 'already' : await sendPush(n);
+
+  if (!n.send_email || n.emailed_at) return Response.json({ push, email: 'skipped' });
+  const { data: prefs } = await admin.from('profiles').select('email_notifications').eq('id', n.user_id).maybeSingle();
+  if (prefs && prefs.email_notifications === false) return Response.json({ push, email: 'off' });
 
   if (!GMAIL_APP_PASSWORD) {
     console.error('GMAIL_APP_PASSWORD manquant : e-mail non envoyé');
-    return Response.json({ skipped: 'no_smtp' });
+    return Response.json({ push, email: 'no_smtp' });
   }
 
   // Marque d'abord « envoyé » pour éviter tout doublon si la fonction est rappelée
@@ -73,11 +132,11 @@ Deno.serve(async (req) => {
     .eq('id', id)
     .is('emailed_at', null)
     .select('id');
-  if (!claimed?.length) return Response.json({ skipped: true });
+  if (!claimed?.length) return Response.json({ push, email: 'already' });
 
   const { data: user } = await admin.auth.admin.getUserById(n.user_id);
   const to = user?.user?.email;
-  if (!to) return Response.json({ skipped: 'no_email' });
+  if (!to) return Response.json({ push, email: 'no_email' });
 
   const transport = nodemailer.createTransport({
     host: 'smtp.gmail.com',
@@ -98,8 +157,8 @@ Deno.serve(async (req) => {
     // On libère la notification pour une nouvelle tentative éventuelle
     await admin.from('notifications').update({ emailed_at: null }).eq('id', id);
     console.error('Échec SMTP', e);
-    return new Response('SMTP error', { status: 502 });
+    return Response.json({ push, email: 'smtp_error' }, { status: 502 });
   }
 
-  return Response.json({ sent: true });
+  return Response.json({ push, email: 'sent' });
 });

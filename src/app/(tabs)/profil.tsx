@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { Text, View } from 'react-native';
 
+import { NotificationSettings } from '@/components/notification-settings';
 import { Badge, Button, Card, Label, Muted, Screen, Title } from '@/components/ui';
 import { APP_NAME, SLOGAN } from '@/constants/brand';
 import { colors, space } from '@/constants/theme';
@@ -39,6 +40,8 @@ export default function Profil() {
           <Button title="🪪 Vérifier mon identité" onPress={() => router.push('/verification')} />
         ) : null}
       </Card>
+
+      <NotificationSettings />
 
       <Card style={{ backgroundColor: colors.primarySoft, borderColor: colors.primarySoft }}>
         <Label>💚 Soutenir {APP_NAME}</Label>

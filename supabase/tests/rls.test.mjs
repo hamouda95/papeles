@@ -292,3 +292,99 @@ if (process.argv.length > 9) {
   await expectError('type de pièce jointe inconnu refusé', () =>
     as(B, `insert into messages (request_id, author_id, attachment_path, attachment_type, attachment_name) values ('${reqP}','${B}','${reqP}/x.exe','exe','x.exe')`));
 }
+
+// ---------------- Avis, blocage, signalement, alertes ----------------
+if (process.argv.length > 10) {
+  console.log('  — avis —');
+  // req2 (Marseille → Tunis) a été livrée plus haut : B = expéditeur, A = voyageuse
+  const delivered = (await as(B, `select id from my_requests where to_city = 'Tunis'`)).rows[0].id;
+  const pending = (await as(B, `select id from my_requests where from_city = 'Lyon'`)).rows[0].id; // acceptée, pas livrée
+  await expectError('pas d’avis avant la livraison', () => as(B, `select leave_review('${pending}', 5, 'super')`));
+  await expectError('un tiers ne peut pas laisser d’avis', () => as(C, `select leave_review('${delivered}', 1, 'faux')`));
+  await expectError('note hors 1–5 refusée', () => as(B, `select leave_review('${delivered}', 6, null)`));
+  await as(B, `select leave_review('${delivered}', 5, 'Très sérieuse, merci !')`);
+  ok('l’expéditeur note la voyageuse après livraison');
+  await expectError('un seul avis par livraison', () => as(B, `select leave_review('${delivered}', 1, 'bis')`));
+  await as(A, `select leave_review('${delivered}', 4, null)`);
+  ok('la voyageuse note l’expéditeur');
+  const card = (await as(C, `select traveler_rating, traveler_reviews, traveler_deliveries from trip_search where traveler_initials = 'A. B.' limit 1`)).rows[0];
+  Number(card.traveler_rating) === 5 && card.traveler_reviews === 1 && card.traveler_deliveries === 1
+    ? ok('carte voyageur : ⭐ 5 · 1 avis · 1 livraison') : fail('stats ' + JSON.stringify(card));
+  const mine = (await as(B, `select my_review_rating, counterpart_rating from my_requests where id = '${delivered}'`)).rows[0];
+  mine.my_review_rating === 5 ? ok('« mon avis » visible dans la demande') : fail(JSON.stringify(mine));
+  (await as(C, `select * from reviews`)).rows.length === 0 ? ok('un tiers ne lit pas les avis bruts') : fail('avis visibles par C');
+  const avisNotif = (await as(A, `select title from notifications where kind = 'avis_recu'`)).rows[0];
+  avisNotif?.title === '⭐ Nouvel avis : 5/5' ? ok('notification « ⭐ Nouvel avis : 5/5 »') : fail(JSON.stringify(avisNotif));
+
+  console.log('  — alertes —');
+  await as(C, `update profiles set first_name='Chloé', last_name='Durand' where id='${C}'`);
+  await as(C, `insert into trip_alerts (to_city) values ('Annaba')`);
+  await as(C, `insert into trip_alerts (from_city, to_city) values ('Lyon', 'Sétif')`);
+  await expectError('pas deux fois la même alerte', () => as(C, `insert into trip_alerts (to_city) values ('Annaba')`));
+  await expectError('impossible de créer une alerte pour quelqu’un d’autre', () =>
+    as(C, `insert into trip_alerts (user_id, to_city) values ('${A}', 'Oran')`));
+  await as(A, `insert into trips (traveler_id, from_city, from_country, to_city, to_country, travel_date, mode, departure_time)
+               values ('${A}','Paris','France','Annaba','Algérie', current_date + 9, 'avion', '08:15')`);
+  await as(A, `insert into trips (traveler_id, from_city, from_country, to_city, to_country, travel_date, mode)
+               values ('${A}','Paris','France','Sétif','Algérie', current_date + 9, 'avion')`);
+  const alerts = (await as(C, `select title, body from notifications where kind = 'alerte_trajet'`)).rows;
+  alerts.length === 1 && alerts[0].title === '🔔 Un voyageur part vers Annaba' && alerts[0].body.includes('A. B.') && alerts[0].body.includes('08h15')
+    ? ok('alerte déclenchée (Annaba, avec heure) et pas pour Paris → Sétif (filtre Lyon)') : fail(JSON.stringify(alerts));
+  (await as(A, `select * from trip_alerts`)).rows.length === 0 ? ok('les alertes des autres sont invisibles') : fail('alertes visibles');
+
+  console.log('  — signalement et blocage —');
+  const reqC = await (async () => {
+    const t = (await as(C, `select id from trip_search where to_city = 'Annaba'`)).rows[0].id;
+    await as(C, `insert into requests (trip_id, sender_id, description, pages) values ('${t}','${C}','Contrat signé',1)`);
+    return (await as(C, `select id from my_requests where to_city = 'Annaba'`)).rows[0].id;
+  })();
+  await expectError('un tiers ne peut pas signaler via une demande qui ne le concerne pas', () =>
+    as(B, `select report_user('${reqC}', 'spam', 'x')`));
+  await as(A, `select report_user('${reqC}', 'contenu_suspect', 'Il refuse d’ouvrir l’enveloppe')`);
+  const rep = (await as(A, `select reason from reports`)).rows;
+  rep.length === 1 && rep[0].reason === 'contenu_suspect' ? ok('signalement enregistré') : fail(JSON.stringify(rep));
+  (await as(C, `select * from reports`)).rows.length === 0 ? ok('la personne signalée ne voit pas le signalement') : fail('signalement visible');
+  await expectError('motif de signalement inconnu refusé', () => as(A, `select report_user('${reqC}', 'xyz', null)`));
+
+  await as(A, `select block_user('${reqC}')`);
+  (await as(C, `select status from my_requests where id = '${reqC}'`)).rows[0].status === 'annulee'
+    ? ok('bloquer annule la demande en cours') : fail('statut après blocage');
+  (await as(C, `select * from trip_search where traveler_initials = 'A. B.'`)).rows.length === 0
+    ? ok('les trajets de la personne qui bloque disparaissent de la recherche') : fail('trajets encore visibles');
+  await expectError('plus de nouvelle demande possible', async () => {
+    const tid = (await db.query(`select id from trips where to_city = 'Sétif'`)).rows[0].id;
+    await as(C, `insert into requests (trip_id, sender_id, description, pages) values ('${tid}','${C}','Autre',1)`);
+  });
+  (await as(A, `select counterpart_blocked from my_requests where id = '${reqC}'`)).rows[0].counterpart_blocked === true
+    ? ok('« bloqué » indiqué dans la demande') : fail('counterpart_blocked');
+  await as(A, `select unblock_user('${reqC}')`);
+  (await as(C, `select * from trip_search where traveler_initials = 'A. B.'`)).rows.length > 0
+    ? ok('débloquer rend les trajets visibles à nouveau') : fail('déblocage');
+}
+if (process.argv.length > 10) {
+  for (const city of ['Oran', 'Alger', 'Tunis', 'Rabat', 'Fès', 'Oujda', 'Agadir', 'Nador']) {
+    await as(C, `insert into trip_alerts (to_city) values ('${city}')`);
+  }
+  await expectError('10 alertes maximum par personne', () => as(C, `insert into trip_alerts (to_city) values ('Sfax')`));
+}
+if (process.argv.length > 11) {
+  console.log('  — notifications push —');
+  const tok = 'ExponentPushToken[abcDEF123_-]';
+  await as(A, `select register_push_token('${tok}', 'android')`);
+  (await as(A, `select user_id from push_tokens`)).rows[0]?.user_id === A ? ok('jeton push enregistré') : fail('jeton A');
+  (await as(B, `select * from push_tokens`)).rows.length === 0 ? ok('les jetons des autres sont invisibles') : fail('jetons visibles');
+  await expectError('jeton au mauvais format refusé', () => as(A, `select register_push_token('nimporte', 'android')`));
+  await expectError('insertion directe interdite', () =>
+    as(B, `insert into push_tokens (token, user_id, platform) values ('ExponentPushToken[x]', '${A}', 'ios')`));
+  await as(B, `select register_push_token('${tok}', 'android')`);
+  (await db.query(`select user_id from push_tokens where token = '${tok}'`)).rows[0].user_id === B
+    ? ok('le téléphone passe au nouveau compte connecté') : fail('réattribution');
+  await as(A, `delete from push_tokens`);
+  (await db.query(`select count(*)::int c from push_tokens`)).rows[0].c === 1 ? ok('A ne peut pas supprimer le jeton de B') : fail('suppression');
+  await as(B, `update profiles set email_notifications = false where id = '${B}'`);
+  (await db.query(`select email_notifications from profiles where id = '${B}'`)).rows[0].email_notifications === false
+    ? ok('on peut couper les e-mails') : fail('préférence e-mail');
+  await as(A, `update profiles set email_notifications = true where id = '${B}'`);
+  (await db.query(`select email_notifications from profiles where id = '${B}'`)).rows[0].email_notifications === false
+    ? ok('impossible de changer la préférence de quelqu’un d’autre') : fail('préférence modifiée par A');
+}

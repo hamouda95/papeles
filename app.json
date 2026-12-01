@@ -50,6 +50,14 @@
         {
           "microphonePermission": "Papeles utilise le micro pour enregistrer les messages vocaux envoyés dans la conversation."
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/android-icon-monochrome.png",
+          "color": "#0F6E68",
+          "defaultChannel": "default"
+        }
       ]
     ],
     "experiments": {

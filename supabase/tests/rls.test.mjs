@@ -164,7 +164,7 @@ if (process.argv.length > 3) {
 }
 
 // ---------------- Vérification d'identité + rendez-vous ----------------
-if (process.argv.length > 4) {
+if (process.argv.length > 4) {  // identité + rendez-vous (+ durcissement)
   console.log('  — identité —');
   await expectError('impossible d’envoyer une demande déjà validée', () =>
     as(B, `insert into identity_checks (user_id, id_photo_path, selfie_path, status) values ('${B}','${B}/id.jpg','${B}/s.jpg','validee')`));

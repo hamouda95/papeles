@@ -1,0 +1,13 @@
+name: Mise en ligne de la version web
+
+# Met à jour papeles--test.expo.app sans recompiler les apps mobiles
+on:
+  workflow_dispatch: {}
+
+jobs:
+  deploy_web:
+    name: Version web (lien à partager)
+    type: deploy
+    environment: preview
+    params:
+      alias: test

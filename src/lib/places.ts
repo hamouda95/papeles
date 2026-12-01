@@ -15,7 +15,24 @@ export const MAGHREB: City[] = [
   ...['Tunis', 'Djerba', 'Monastir', 'Sfax', 'Enfidha'].map((name) => ({ name, country: 'Tunisie' })),
 ];
 
-export const MODES: { value: TravelMode; label: string; emoji: string }[] = [
+// Lieux publics suggérés pour la remise : fréquentés, faciles à trouver,
+// jamais au domicile de quelqu'un.
+export const MEETING_SPOTS: Record<string, string[]> = {
+  Paris: ['Gare de Lyon, hall 1', 'Gare du Nord, sous l’horloge', 'Aéroport d’Orly, terminal 1', 'Aéroport CDG, terminal 2'],
+  Lyon: ['Gare Part-Dieu, hall principal', 'Aéroport Saint-Exupéry'],
+  Marseille: ['Gare Saint-Charles, hall', 'Gare maritime (port de la Joliette)', 'Aéroport Marseille-Provence'],
+  Toulouse: ['Gare Matabiau', 'Aéroport Toulouse-Blagnac'],
+  Nice: ['Gare Nice-Ville', 'Aéroport Nice Côte d’Azur, terminal 1'],
+  Bordeaux: ['Gare Saint-Jean, hall 1', 'Aéroport Bordeaux-Mérignac'],
+  Lille: ['Gare Lille-Flandres', 'Gare Lille-Europe'],
+  Nantes: ['Gare de Nantes, sortie nord', 'Aéroport Nantes-Atlantique'],
+  Montpellier: ['Gare Saint-Roch', 'Aéroport Montpellier-Méditerranée'],
+  Strasbourg: ['Gare de Strasbourg, sous la verrière'],
+  Mulhouse: ['Gare de Mulhouse', 'EuroAirport Bâle-Mulhouse'],
+  Sète: ['Gare maritime de Sète', 'Gare SNCF de Sète'],
+};
+
+export const MODES:{ value: TravelMode; label: string; emoji: string }[] = [
   { value: 'avion', label: 'Avion', emoji: '✈️' },
   { value: 'ferry', label: 'Ferry', emoji: '⛴️' },
   { value: 'bus', label: 'Bus', emoji: '🚌' },

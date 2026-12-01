@@ -54,4 +54,15 @@ export type MyRequestRow = {
   mode: TravelMode;
   counterpart_name: string;
   counterpart_verified: boolean;
+  meeting_place: string | null;
+  meeting_at: string | null;
+  meeting_proposed_by_me: boolean | null;
+  meeting_confirmed: boolean;
+};
+
+export type IdentityCheck = {
+  id: string;
+  status: 'en_attente' | 'validee' | 'refusee';
+  reason: string | null;
+  created_at: string;
 };

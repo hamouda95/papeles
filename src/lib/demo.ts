@@ -24,7 +24,7 @@ const ME = 'me';
 // ---------- Données fictives ----------
 const db: Record<string, Row[]> = {
   profiles: [
-    { id: ME, first_name: '', last_name: '', verified: true },
+    { id: ME, first_name: '', last_name: '', verified: false },
     { id: 'u1', first_name: 'Amina', last_name: 'Benali', verified: true },
     { id: 'u2', first_name: 'Karim', last_name: 'Saidi', verified: true },
     { id: 'u3', first_name: 'Nadia', last_name: 'Ouali', verified: false },
@@ -47,6 +47,7 @@ const db: Record<string, Row[]> = {
     { id: 'r2', trip_id: 't2', sender_id: ME, description: 'Procuration signée + copie du livret de famille', pages: 4, status: 'acceptee', created_at: ago(60 * 26), updated_at: ago(60 * 20) },
     { id: 'r3', trip_id: 't3', sender_id: ME, description: 'Diplôme original pour une équivalence', pages: 1, status: 'en_attente', created_at: ago(90), updated_at: ago(90) },
   ],
+  identity_checks: [],
   messages: [
     { id: 'm1', request_id: 'r2', author_id: ME, body: 'Bonjour Karim, merci d’avoir accepté ! Vous êtes à Marseille quand ?', photo_path: null, is_system: false, created_at: ago(60 * 19) },
     { id: 'm2', request_id: 'r2', author_id: 'u2', body: 'Bonjour ! J’y suis la veille du départ. Gare Saint-Charles, 18 h, ça vous va ?', photo_path: null, is_system: false, created_at: ago(60 * 18) },
@@ -81,6 +82,10 @@ function myRequests(): Row[] {
       from_city: t.from_city, to_city: t.to_city, travel_date: t.travel_date, mode: t.mode,
       counterpart_name: revealed ? `${cp.first_name} ${cp.last_name[0]}.` : initials(cp),
       counterpart_verified: cp.verified,
+      meeting_place: r.meeting_place ?? null,
+      meeting_at: r.meeting_at ?? null,
+      meeting_proposed_by_me: r.meeting_proposed_by ? r.meeting_proposed_by === ME : null,
+      meeting_confirmed: !!r.meeting_confirmed,
     }];
   });
 }
@@ -91,6 +96,7 @@ function source(table: string): Row[] {
   if (table === 'profiles') return db.profiles.filter((p) => p.id === ME).map((p) => ({ ...p, initials: initials(p) }));
   if (table === 'trips') return db.trips.filter((t) => t.traveler_id === ME);
   if (table === 'messages') return db.messages;
+  if (table === 'identity_checks') return db.identity_checks.filter((c) => c.user_id === ME);
   return db[table] ?? [];
 }
 
@@ -192,6 +198,19 @@ class Query implements PromiseLike<Result> {
       addMessage(row);
       return { data: { ...row }, error: null };
     }
+    if (this.table === 'identity_checks') {
+      if (profile(ME).verified || db.identity_checks.some((c) => c.user_id === ME && c.status === 'en_attente')) {
+        return { data: null, error: { message: 'Une vérification est déjà en cours ou faite' } };
+      }
+      const row = { id: uid(), status: 'en_attente', reason: null, created_at: now, ...this.payload, user_id: ME };
+      db.identity_checks.push(row);
+      // Démo : « l'équipe » valide au bout de quelques secondes.
+      setTimeout(() => {
+        row.status = 'validee';
+        profile(ME).verified = true;
+      }, 6000);
+      return { data: row, error: null };
+    }
     return { data: null, error: { message: 'Table inconnue' } };
   }
 
@@ -232,6 +251,28 @@ function rpc(name: string, args: Row): Promise<Result> {
         if (r.sender_id !== ME || r.status !== 'remise') return fail('Action impossible sur cette demande');
         r.status = 'livree';
         system('Document bien arrivé. Merci !');
+        break;
+      case 'propose_meeting': {
+        if (r.status !== 'acceptee') return fail('Le rendez-vous se fixe une fois la demande acceptée');
+        if (new Date(args.p_at).getTime() < Date.now()) return fail('Choisissez une date à venir');
+        Object.assign(r, { meeting_place: args.p_place.trim(), meeting_at: args.p_at, meeting_proposed_by: ME, meeting_confirmed: false });
+        const d = new Date(args.p_at);
+        const when = `${d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })} à ${d.getHours()}h${String(d.getMinutes()).padStart(2, '0')}`;
+        system(`📍 Rendez-vous proposé : ${r.meeting_place}, le ${when}`);
+        // Démo : l'autre personne confirme quelques secondes plus tard.
+        const other = r.sender_id === ME ? t.traveler_id : r.sender_id;
+        const proposedAt = r.meeting_at;
+        setTimeout(() => {
+          if (r.meeting_at !== proposedAt || r.meeting_confirmed) return;
+          r.meeting_confirmed = true;
+          addMessage({ id: uid(), request_id: r.id, author_id: other, body: '✅ Rendez-vous confirmé.', photo_path: null, is_system: true, created_at: new Date().toISOString() });
+        }, 4000);
+        break;
+      }
+      case 'confirm_meeting':
+        if (!r.meeting_place || r.meeting_confirmed || r.meeting_proposed_by === ME) return fail('Rien à confirmer');
+        r.meeting_confirmed = true;
+        system('✅ Rendez-vous confirmé.');
         break;
       default:
         return fail('Fonction inconnue');

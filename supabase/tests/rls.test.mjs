@@ -162,3 +162,63 @@ if (process.argv.length > 3) {
   const sys = (await as(B, `select count(*)::int c from messages where request_id = '${req2}' and is_system`)).rows[0].c;
   final === 'livree' && sys === 2 ? ok('statut « livré » + 2 messages système') : fail(`final=${final} sys=${sys}`);
 }
+
+// ---------------- Vérification d'identité + rendez-vous ----------------
+if (process.argv.length > 4) {
+  console.log('  — identité —');
+  await expectError('impossible d’envoyer une demande déjà validée', () =>
+    as(B, `insert into identity_checks (user_id, id_photo_path, selfie_path, status) values ('${B}','${B}/id.jpg','${B}/s.jpg','validee')`));
+  await expectError('impossible de déposer des photos dans le dossier d’un autre', () =>
+    as(B, `insert into identity_checks (user_id, id_photo_path, selfie_path) values ('${B}','${A}/id.jpg','${A}/s.jpg')`));
+  await as(B, `insert into identity_checks (user_id, id_photo_path, selfie_path) values ('${B}','${B}/id.jpg','${B}/s.jpg')`);
+  ok('B envoie sa demande de vérification');
+  await expectError('une seule demande en attente à la fois', () =>
+    as(B, `insert into identity_checks (user_id, id_photo_path, selfie_path) values ('${B}','${B}/id2.jpg','${B}/s2.jpg')`));
+  await expectError('B ne peut pas se valider lui-même', async () => {
+    const r = await as(B, `update identity_checks set status='validee' where user_id='${B}' returning id`);
+    if (r.rows.length === 0) throw new Error('bloqué');
+  });
+  (await as(A, `select * from identity_checks`)).rows.length === 0 ? ok('A ne voit pas la demande de B') : fail('fuite identité');
+
+  await as(B, `insert into storage.objects (bucket_id, name) values ('identites', '${B}/id.jpg')`);
+  ok('B dépose sa pièce dans son dossier');
+  await expectError('B ne peut pas déposer dans le dossier de A', () =>
+    as(B, `insert into storage.objects (bucket_id, name) values ('identites', '${A}/id.jpg')`));
+  (await as(A, `select * from storage.objects where bucket_id='identites'`)).rows.length === 0
+    ? ok('A ne voit pas la pièce d’identité de B') : fail('pièce visible par A');
+
+  await db.exec(`update identity_checks set status='validee', reviewed_at=now() where user_id='${B}'`); // admin
+  (await as(B, `select verified from profiles`)).rows[0].verified === true
+    ? ok('validation par l’admin → profil « vérifié »') : fail('verified non mis à jour');
+  await expectError('plus de nouvelle demande une fois vérifié', () =>
+    as(B, `insert into identity_checks (user_id, id_photo_path, selfie_path) values ('${B}','${B}/x.jpg','${B}/y.jpg')`));
+
+  console.log('  — rendez-vous —');
+  await as(A, `insert into trips (traveler_id, from_city, from_country, to_city, to_country, travel_date, mode)
+               values ('${A}','Lyon','France','Oran','Algérie', current_date + 8, 'avion')`);
+  const trip3 = (await as(B, `select id from trip_search where to_city = 'Oran' and from_city = 'Lyon'`)).rows[0].id;
+  await as(B, `insert into requests (trip_id, sender_id, description, pages) values ('${trip3}','${B}','Diplôme',1)`);
+  const req3 = (await as(A, `select id from my_requests where from_city = 'Lyon'`)).rows[0].id;
+
+  await expectError('pas de rendez-vous avant acceptation', () =>
+    as(B, `select propose_meeting('${req3}', 'Gare Part-Dieu', now() + interval '2 days')`));
+  await as(A, `select respond_request('${req3}', true)`);
+  await expectError('pas de rendez-vous dans le passé', () =>
+    as(B, `select propose_meeting('${req3}', 'Gare Part-Dieu', now() - interval '1 hour')`));
+  await expectError('un tiers ne peut pas proposer de rendez-vous', () =>
+    as(C, `select propose_meeting('${req3}', 'Chez moi', now() + interval '2 days')`));
+
+  await as(B, `select propose_meeting('${req3}', 'Gare Part-Dieu, hall 1', now() + interval '2 days')`);
+  const seenA = (await as(A, `select * from my_requests where id='${req3}'`)).rows[0];
+  seenA.meeting_place === 'Gare Part-Dieu, hall 1' && seenA.meeting_proposed_by_me === false && seenA.meeting_confirmed === false
+    ? ok('B propose, A voit la proposition') : fail('proposition : ' + JSON.stringify(seenA));
+  await expectError('B ne peut pas confirmer sa propre proposition', () => as(B, `select confirm_meeting('${req3}')`));
+  await as(A, `select confirm_meeting('${req3}')`);
+  const conf = (await as(B, `select meeting_confirmed from my_requests where id='${req3}'`)).rows[0].meeting_confirmed;
+  const sysMsgs = (await as(B, `select count(*)::int c from messages where request_id='${req3}' and is_system`)).rows[0].c;
+  conf === true && sysMsgs === 2 ? ok('A confirme → rendez-vous confirmé + 2 messages système') : fail(`conf=${conf} sys=${sysMsgs}`);
+
+  await as(A, `select propose_meeting('${req3}', 'Aéroport Saint-Exupéry', now() + interval '3 days')`);
+  (await as(B, `select meeting_confirmed from my_requests where id='${req3}'`)).rows[0].meeting_confirmed === false
+    ? ok('une nouvelle proposition annule la confirmation précédente') : fail('confirmation non réinitialisée');
+}

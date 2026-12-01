@@ -1,0 +1,162 @@
+import { useState } from 'react';
+import { Text, View } from 'react-native';
+
+import { Badge, Button, Chip, ChipRow, ErrorText, Input, Label, Muted } from '@/components/ui';
+import { colors, radius, space } from '@/constants/theme';
+import { formatDate, MEETING_SPOTS, toIsoDate } from '@/lib/places';
+import { supabase } from '@/lib/supabase';
+import type { MyRequestRow } from '@/lib/types';
+
+const HOURS = Array.from({ length: 14 }, (_, i) => i + 8); // 8 h → 21 h
+
+export function formatMeeting(at: string) {
+  const d = new Date(at);
+  return `${d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })} à ${d
+    .toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+    .replace(':', 'h')}`;
+}
+
+// Jours possibles : d'aujourd'hui jusqu'au jour du départ (14 jours max)
+function candidateDays(travelDate: string) {
+  const days: string[] = [];
+  const d = new Date();
+  for (let i = 0; i < 14; i++) {
+    const iso = toIsoDate(d);
+    if (iso > travelDate) break;
+    days.push(iso);
+    d.setDate(d.getDate() + 1);
+  }
+  return days;
+}
+
+export function MeetingCard({ req, onChange }: { req: MyRequestRow; onChange: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const [spot, setSpot] = useState<string | null>(null);
+  const [custom, setCustom] = useState('');
+  const days = candidateDays(req.travel_date);
+  const [day, setDay] = useState<string | null>(days.at(-1) === req.travel_date && days.length > 1 ? days.at(-2)! : days[0] ?? null);
+  const [hour, setHour] = useState<number | null>(18);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const spots = MEETING_SPOTS[req.from_city] ?? [];
+  const place = spot === 'autre' ? custom.trim() : spot;
+  const hasMeeting = !!req.meeting_place && !!req.meeting_at;
+
+  async function propose() {
+    setError(null);
+    if (!place || place.length < 3 || !day || hour === null) {
+      setError('Choisissez un lieu, un jour et une heure.');
+      return;
+    }
+    const [y, m, d] = day.split('-').map(Number);
+    const at = new Date(y, m - 1, d, hour, 0, 0);
+    if (at.getTime() < Date.now()) {
+      setError('Cette heure est déjà passée.');
+      return;
+    }
+    setBusy(true);
+    const { error } = await supabase.rpc('propose_meeting', {
+      p_request_id: req.id,
+      p_place: place,
+      p_at: at.toISOString(),
+    });
+    setBusy(false);
+    if (error) setError(error.message);
+    else {
+      setEditing(false);
+      onChange();
+    }
+  }
+
+  async function confirm() {
+    setBusy(true);
+    const { error } = await supabase.rpc('confirm_meeting', { p_request_id: req.id });
+    setBusy(false);
+    if (error) setError(error.message);
+    else onChange();
+  }
+
+  // Rendez-vous déjà fixé ou proposé
+  if (hasMeeting && !editing) {
+    return (
+      <View style={{ gap: space.sm, padding: space.md, borderRadius: radius.md, backgroundColor: colors.primarySoft }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space.sm }}>
+          <Text style={{ fontWeight: '700', color: colors.text, flexShrink: 1 }}>📍 {req.meeting_place}</Text>
+          {req.meeting_confirmed ? (
+            <Badge label="Confirmé" tone="success" />
+          ) : (
+            <Badge label={req.meeting_proposed_by_me ? 'En attente' : 'À confirmer'} tone="warning" />
+          )}
+        </View>
+        <Muted>{formatMeeting(req.meeting_at!)}</Muted>
+        {req.status === 'acceptee' ? (
+          <View style={{ flexDirection: 'row', gap: space.sm }}>
+            {!req.meeting_confirmed && !req.meeting_proposed_by_me ? (
+              <Button title="Accepter" onPress={confirm} loading={busy} style={{ flex: 1, minHeight: 42 }} />
+            ) : null}
+            <Button
+              title={!req.meeting_confirmed && !req.meeting_proposed_by_me ? 'Autre proposition' : 'Modifier'}
+              variant="secondary"
+              onPress={() => setEditing(true)}
+              style={{ flex: 1, minHeight: 42 }}
+            />
+          </View>
+        ) : null}
+        <ErrorText message={error} />
+      </View>
+    );
+  }
+
+  if (req.status !== 'acceptee') return null;
+
+  if (!editing) {
+    return <Button title="📍 Fixer le lieu de rendez-vous" variant="secondary" onPress={() => setEditing(true)} />;
+  }
+
+  // Formulaire de proposition
+  return (
+    <View style={{ gap: space.sm, padding: space.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border }}>
+      <Label>Où ? Un lieu public de {req.from_city}</Label>
+      <Muted>Jamais votre domicile : gares et aéroports sont fréquentés et faciles à trouver.</Muted>
+      <ChipRow>
+        {spots.map((s) => (
+          <Chip key={s} label={s} selected={spot === s} onPress={() => setSpot(s)} />
+        ))}
+        <Chip label="Autre lieu public" selected={spot === 'autre'} onPress={() => setSpot('autre')} />
+      </ChipRow>
+      {spot === 'autre' ? (
+        <Input value={custom} onChangeText={setCustom} placeholder="ex. Café en face de la gare, 12 rue…" maxLength={120} />
+      ) : null}
+
+      <Label>Quel jour ?</Label>
+      {days.length === 0 ? (
+        <Muted>Le départ est passé.</Muted>
+      ) : (
+        <ChipRow>
+          {days.map((d) => (
+            <Chip
+              key={d}
+              label={d === req.travel_date ? `${formatDate(d)} (départ)` : formatDate(d)}
+              selected={day === d}
+              onPress={() => setDay(d)}
+            />
+          ))}
+        </ChipRow>
+      )}
+
+      <Label>À quelle heure ?</Label>
+      <ChipRow>
+        {HOURS.map((h) => (
+          <Chip key={h} label={`${h}h`} selected={hour === h} onPress={() => setHour(h)} />
+        ))}
+      </ChipRow>
+
+      <ErrorText message={error} />
+      <View style={{ flexDirection: 'row', gap: space.sm }}>
+        <Button title="Annuler" variant="secondary" onPress={() => setEditing(false)} style={{ flex: 1, minHeight: 44 }} />
+        <Button title="Proposer" onPress={propose} loading={busy} style={{ flex: 1, minHeight: 44 }} />
+      </View>
+    </View>
+  );
+}

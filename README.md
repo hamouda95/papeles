@@ -17,6 +17,9 @@ Stack : **Expo SDK 58** (React Native, Expo Router, TypeScript) + **Supabase** (
 - **Conversation** (temps réel) après acceptation, pour convenir de la remise
 - **Remise sécurisée** : le voyageur photographie le contenu de l'enveloppe ouverte (obligatoire) avant de confirmer « J'ai récupéré le document »
 - **Suivi** : en attente → acceptée → remise → livrée (confirmée par l'expéditeur)
+- **Rendez-vous** : lieu public suggéré (gares, aéroports de la ville de départ), jour et heure ; l'autre confirme
+- **Vérification d'identité** : pièce + selfie, validation manuelle par l'équipe → badge « Identité vérifiée »
+- **Soutenir Papeles** : écran de dons (Profil + après une livraison), paiement à brancher
 
 ## Démarrer (Mac)
 
@@ -44,8 +47,8 @@ N'importe quel e-mail et n'importe quel code à 6 chiffres permettent d'entrer.
 
 1. Créer un projet sur supabase.com (région **Europe**, pour le RGPD).
 2. **SQL Editor** → exécuter, dans l'ordre, les fichiers de `supabase/migrations/`
-   (`…000000_init.sql` puis `…000100_messages.sql`). Le second crée aussi le bucket privé `remises`
-   pour les photos et active le temps réel sur les messages.
+   (`…000000_init.sql`, `…000100_messages.sql`, puis `…20261201…_identite_rdv.sql`).
+   Elles créent aussi les buckets privés `remises` et `identites` et activent le temps réel sur les messages.
 3. **Authentication → Sign In / Providers → Email** : activé.
 4. **Authentication → Emails → Magic Link** : remplacer le lien par le code, par exemple :
    ```html
@@ -73,6 +76,25 @@ Tests de sécurité (Postgres embarqué, aucune connexion nécessaire) :
 npm run test:db
 ```
 
+## Valider une vérification d'identité (admin)
+
+Dans Supabase : **Storage → identites** pour voir la pièce et le selfie, puis dans le **SQL Editor** :
+
+```sql
+-- demandes en attente
+select c.id, p.first_name, p.last_name, c.id_photo_path, c.selfie_path, c.created_at
+  from identity_checks c join profiles p on p.id = c.user_id
+ where c.status = 'en_attente' order by c.created_at;
+
+-- valider (coche automatiquement le badge « vérifié »)
+update identity_checks set status = 'validee', reviewed_at = now() where id = '…';
+
+-- ou refuser avec un motif affiché à l'utilisateur
+update identity_checks set status = 'refusee', reason = 'Photo floue', reviewed_at = now() where id = '…';
+```
+
+RGPD : supprimez ensuite les deux images du bucket `identites`.
+
 ## Commandes utiles
 
 ```bash
@@ -83,8 +105,8 @@ npm run test:db       # tests RLS
 
 ## Prochaines étapes
 
-1. Avis après livraison
-2. Notifications push (nouvelle demande, nouveau message)
-3. Vérification d'identité (manuelle au départ → champ `verified`)
+1. Dons : achat intégré Apple / Google (expo-iap, nécessite un build de développement)
+2. Avis après livraison
+3. Notifications push (nouvelle demande, nouveau message, rendez-vous)
 4. Suivi du vol (API AeroAPI / Aviationstack) et notifications push
 5. Signalement / blocage d'un utilisateur, suppression de compte (obligatoire sur l'App Store)

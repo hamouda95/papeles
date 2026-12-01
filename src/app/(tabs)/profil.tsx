@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { Text, View } from 'react-native';
 
 import { Badge, Button, Card, Label, Muted, Screen, Title } from '@/components/ui';
@@ -34,10 +35,20 @@ export default function Profil() {
           </View>
         </View>
         <Muted>Les autres utilisateurs voient seulement « {profile?.initials} » tant qu'une demande n'est pas acceptée.</Muted>
+        {!profile?.verified ? (
+          <Button title="🪪 Vérifier mon identité" onPress={() => router.push('/verification')} />
+        ) : null}
+      </Card>
+
+      <Card style={{ backgroundColor: colors.primarySoft, borderColor: colors.primarySoft }}>
+        <Label>💚 Soutenir {APP_NAME}</Label>
+        <Muted>L'app est gratuite et sans publicité. Un petit don aide à payer les serveurs et la vérification des membres.</Muted>
+        <Button title="Faire un don" onPress={() => router.push('/soutenir')} />
       </Card>
 
       <Card>
         <Label>Rappel des règles</Label>
+        <Muted>• Rendez-vous uniquement dans un lieu public (gare, aéroport).</Muted>
         <Muted>• Documents papier uniquement, enveloppe ouverte.</Muted>
         <Muted>• Aucune contrepartie pour le voyageur.</Muted>
         <Muted>• En cas de doute sur le contenu : refusez.</Muted>

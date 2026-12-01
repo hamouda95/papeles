@@ -1,9 +1,10 @@
 import * as ImagePicker from 'expo-image-picker';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, Text, View } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { MeetingCard } from '@/components/meeting-card';
 import { MessagePhoto } from '@/components/message-photo';
 import { Badge, Button, Card, ErrorText, Input, Muted } from '@/components/ui';
 import { colors, radius, space } from '@/constants/theme';
@@ -134,7 +135,7 @@ export default function Conversation() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0}>
         {req ? (
-          <View style={{ padding: space.lg, paddingBottom: 0 }}>
+          <ScrollView style={{ maxHeight: 440, flexGrow: 0 }} contentContainerStyle={{ padding: space.lg, paddingBottom: 0 }}>
             <Card>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                 <Text style={{ fontWeight: '700', color: colors.text }}>
@@ -144,6 +145,7 @@ export default function Conversation() {
               <Muted>
                 {req.description} · {req.pages} page{req.pages > 1 ? 's' : ''}
               </Muted>
+              <MeetingCard req={req} onChange={loadRequest} />
               <StatusAction
                 req={req}
                 isTraveler={isTraveler}
@@ -161,7 +163,7 @@ export default function Conversation() {
                 }
               />
             </Card>
-          </View>
+          </ScrollView>
         ) : null}
 
         <FlatList
@@ -172,7 +174,7 @@ export default function Conversation() {
           onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
           ListEmptyComponent={
             <Muted style={{ textAlign: 'center', marginTop: space.xl }}>
-              Convenez ici d'un lieu et d'une heure pour la remise. Évitez de partager votre adresse personnelle.
+              Fixez le rendez-vous avec le bouton 📍 ci-dessus, dans un lieu public. Ne partagez pas votre adresse personnelle.
             </Muted>
           }
           renderItem={({ item }) => <Bubble message={item} mine={item.author_id === myId} />}
@@ -241,7 +243,15 @@ function StatusAction(props: {
     return <Button title="Le document est bien arrivé" onPress={props.onDelivered} />;
   }
   if (req.status === 'remise') return <Badge label="Document en route" />;
-  if (req.status === 'livree') return <Badge label="Livré ✓" tone="success" />;
+  if (req.status === 'livree') {
+    return (
+      <View style={{ gap: space.sm }}>
+        <Badge label="Livré ✓" tone="success" />
+        <Muted>Papeles est gratuit et bénévole. Un petit don aide à le faire vivre.</Muted>
+        <Button title="💚 Soutenir Papeles" variant="secondary" onPress={() => router.push('/soutenir')} />
+      </View>
+    );
+  }
   return null;
 }
 

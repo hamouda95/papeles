@@ -3,7 +3,7 @@ import { Text, View } from 'react-native';
 
 import { Badge, Card, Muted } from '@/components/ui';
 import { colors, space } from '@/constants/theme';
-import { formatDate, modeEmoji } from '@/lib/places';
+import { formatDateLong, formatTime, modeEmoji } from '@/lib/places';
 import type { TravelMode } from '@/lib/types';
 
 type TripLike = {
@@ -11,6 +11,7 @@ type TripLike = {
   to_city: string;
   to_country?: string;
   travel_date: string;
+  departure_time?: string | null;
   mode: TravelMode;
   capacity_pages?: number;
   notes?: string | null;
@@ -28,10 +29,13 @@ export function TripCard({ trip, footer, badge }: { trip: TripLike; footer?: Rea
         <Text style={{ fontSize: 20 }}>{modeEmoji(trip.mode)}</Text>
       </View>
 
+      <Text style={{ fontSize: 15, fontWeight: '600', color: colors.primary }}>
+        📅 {formatDateLong(trip.travel_date)}
+        {trip.departure_time ? ` · ${formatTime(trip.departure_time)}` : ''}
+      </Text>
       <Muted>
-        {formatDate(trip.travel_date)}
-        {trip.to_country ? ` · ${trip.to_country}` : ''}
-        {trip.capacity_pages ? ` · jusqu'à ${trip.capacity_pages} pages` : ''}
+        {trip.to_country ?? ''}
+        {trip.capacity_pages ? `${trip.to_country ? ' · ' : ''}jusqu'à ${trip.capacity_pages} pages` : ''}
       </Muted>
 
       {trip.traveler_initials ? (

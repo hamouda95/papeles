@@ -1,13 +1,14 @@
-import DateTimePicker from '@react-native-community/datetimepicker';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Platform, View } from 'react-native';
+import { Text, View } from 'react-native';
 
+import { Calendar } from '@/components/calendar';
 import { CityPicker } from '@/components/city-picker';
+import { TimePicker } from '@/components/time-picker';
 import { Button, Chip, ChipRow, ErrorText, Input, Label, Muted, Screen } from '@/components/ui';
-import { space } from '@/constants/theme';
+import { colors, radius, space } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
-import { FRANCE, MAGHREB, MODES, formatDate, toIsoDate, type City } from '@/lib/places';
+import { FRANCE, MAGHREB, MODES, formatDateLong, formatTime, toIsoDate, type City } from '@/lib/places';
 import { supabase } from '@/lib/supabase';
 import type { TravelMode } from '@/lib/types';
 
@@ -15,12 +16,10 @@ export default function NouveauTrajet() {
   const { session } = useAuth();
   const [from, setFrom] = useState<City | null>(null);
   const [to, setTo] = useState<City | null>(null);
-  const [date, setDate] = useState(() => {
-    const d = new Date();
-    d.setDate(d.getDate() + 7);
-    return d;
-  });
-  const [showPicker, setShowPicker] = useState(Platform.OS === 'ios');
+  const today = toIsoDate(new Date());
+  const inOneYear = toIsoDate(new Date(new Date().setFullYear(new Date().getFullYear() + 1)));
+  const [date, setDate] = useState<string | null>(null);
+  const [time, setTime] = useState<string | null>(null); // « HH:MM »
   const [mode, setMode] = useState<TravelMode>('avion');
   const [flightNumber, setFlightNumber] = useState('');
   const [pages, setPages] = useState('10');
@@ -32,6 +31,10 @@ export default function NouveauTrajet() {
     setError(null);
     if (!from || !to) {
       setError('Choisissez une ville de départ et une ville d’arrivée.');
+      return;
+    }
+    if (!date) {
+      setError('Choisissez la date du voyage dans le calendrier.');
       return;
     }
     const capacity = Number.parseInt(pages, 10);
@@ -46,7 +49,8 @@ export default function NouveauTrajet() {
       from_country: from.country,
       to_city: to.name,
       to_country: to.country,
-      travel_date: toIsoDate(date),
+      travel_date: date,
+      departure_time: time,
       mode,
       flight_number: mode === 'avion' && flightNumber.trim() ? flightNumber.trim().toUpperCase().replace(/\s/g, '') : null,
       capacity_pages: capacity,
@@ -64,37 +68,22 @@ export default function NouveauTrajet() {
 
       <View style={{ gap: space.sm }}>
         <Label>Date du voyage</Label>
-        {Platform.OS === 'web' ? (
-          // Le sélecteur natif n'existe pas sur le web : on propose les 30 prochains jours.
-          <ChipRow>
-            {Array.from({ length: 30 }, (_, i) => {
-              const d = new Date();
-              d.setDate(d.getDate() + i + 1);
-              const value = toIsoDate(d);
-              return (
-                <Chip key={value} label={formatDate(value)} selected={toIsoDate(date) === value} onPress={() => setDate(d)} />
-              );
-            })}
-          </ChipRow>
-        ) : null}
-        {Platform.OS === 'android' ? (
-          <Button title={formatDate(toIsoDate(date))} variant="secondary" onPress={() => setShowPicker(true)} />
-        ) : null}
-        {showPicker && Platform.OS !== 'web' ? (
-          <DateTimePicker
-            value={date}
-            mode="date"
-            minimumDate={new Date()}
-            display={Platform.OS === 'ios' ? 'compact' : 'default'}
-            locale="fr-FR"
-            onChange={(_e, d) => {
-              if (Platform.OS === 'android') setShowPicker(false);
-              if (d) setDate(d);
-            }}
-            style={{ alignSelf: 'flex-start' }}
-          />
-        ) : null}
+        <Calendar value={date} onChange={setDate} minDate={today} maxDate={inOneYear} />
       </View>
+
+      <View style={{ gap: space.sm }}>
+        <Label>Heure de départ</Label>
+        <TimePicker value={time} onChange={setTime} />
+      </View>
+
+      {date ? (
+        <View style={{ padding: space.md, borderRadius: radius.md, backgroundColor: colors.primarySoft }}>
+          <Text style={{ fontSize: 16, fontWeight: '700', color: colors.primary }}>
+            📅 {formatDateLong(date)}
+            {time ? ` · ${formatTime(time)}` : ''}
+          </Text>
+        </View>
+      ) : null}
 
       <View style={{ gap: space.sm }}>
         <Label>Moyen de transport</Label>

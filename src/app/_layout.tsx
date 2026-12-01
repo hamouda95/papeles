@@ -1,7 +1,8 @@
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, type PropsWithChildren } from 'react';
+import { Platform, View } from 'react-native';
 
 import { colors } from '@/constants/theme';
 import { AuthProvider, useAuth } from '@/lib/auth';
@@ -51,11 +52,34 @@ function RootNavigator() {
   );
 }
 
+// Sur ordinateur (version web), l'app s'affiche dans une colonne centrée,
+// comme sur un téléphone, au lieu de s'étirer sur toute la largeur.
+function WebFrame({ children }: PropsWithChildren) {
+  if (Platform.OS !== 'web') return <>{children}</>;
+  return (
+    <View style={{ flex: 1, backgroundColor: '#E7EEEC', alignItems: 'center' }}>
+      <View
+        style={{
+          flex: 1,
+          width: '100%',
+          maxWidth: 480,
+          backgroundColor: colors.background,
+          overflow: 'hidden',
+          boxShadow: '0 0 40px rgba(15, 110, 104, 0.12)',
+        }}>
+        {children}
+      </View>
+    </View>
+  );
+}
+
 export default function RootLayout() {
   return (
     <AuthProvider>
       <StatusBar style="dark" />
-      <RootNavigator />
+      <WebFrame>
+        <RootNavigator />
+      </WebFrame>
     </AuthProvider>
   );
 }

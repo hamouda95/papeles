@@ -222,3 +222,15 @@ if (process.argv.length > 4) {  // identité + rendez-vous (+ durcissement)
   (await as(B, `select meeting_confirmed from my_requests where id='${req3}'`)).rows[0].meeting_confirmed === false
     ? ok('une nouvelle proposition annule la confirmation précédente') : fail('confirmation non réinitialisée');
 }
+
+// ---------------- Heure de départ ----------------
+if (process.argv.length > 6) {
+  console.log('  — heure de départ —');
+  await as(A, `insert into trips (traveler_id, from_city, from_country, to_city, to_country, travel_date, mode, departure_time)
+               values ('${A}','Nice','France','Djerba','Tunisie', current_date + 4, 'avion', '14:30')`);
+  const r = (await as(B, `select departure_time, traveler_initials from trip_search where to_city = 'Djerba'`)).rows[0];
+  r && String(r.departure_time).startsWith('14:30') && r.traveler_initials === 'A. B.'
+    ? ok('heure de départ visible dans la recherche (14:30)') : fail('heure : ' + JSON.stringify(r));
+  const g = (await as(B, `select has_table_privilege('anon', 'public.trip_search', 'select') as anon_ok`)).rows[0];
+  g.anon_ok === false ? ok('la vue reste fermée aux visiteurs non connectés') : fail('trip_search ouverte à anon');
+}

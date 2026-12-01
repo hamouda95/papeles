@@ -47,6 +47,26 @@ export function formatDate(iso: string) {
   return new Date(y, m - 1, d).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
+// « mardi 8 décembre » (avec l'année si ce n'est pas l'année en cours)
+export function formatDateLong(iso: string) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const date = new Date(y, m - 1, d);
+  const label = date.toLocaleDateString('fr-FR', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    ...(y !== new Date().getFullYear() ? { year: 'numeric' } : {}),
+  });
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
+// « 14:30:00 » → « 14h30 »
+export function formatTime(time: string | null | undefined) {
+  if (!time) return null;
+  const [h, m] = time.split(':');
+  return `${Number(h)}h${m}`;
+}
+
 export function toIsoDate(d: Date) {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;

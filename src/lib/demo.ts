@@ -33,14 +33,14 @@ const db: Record<string, Row[]> = {
     { id: 'u6', first_name: 'Leïla', last_name: 'Trabelsi', verified: false },
   ],
   trips: [
-    { id: 't1', traveler_id: 'u1', from_city: 'Paris', from_country: 'France', to_city: 'Alger', to_country: 'Algérie', travel_date: iso(3), mode: 'avion', flight_number: 'AH1005', capacity_pages: 10, notes: 'Remise possible à Orly le matin du départ.', status: 'ouvert' },
-    { id: 't2', traveler_id: 'u2', from_city: 'Marseille', from_country: 'France', to_city: 'Alger', to_country: 'Algérie', travel_date: iso(6), mode: 'ferry', flight_number: null, capacity_pages: 20, notes: null, status: 'ouvert' },
-    { id: 't3', traveler_id: 'u4', from_city: 'Paris', from_country: 'France', to_city: 'Casablanca', to_country: 'Maroc', travel_date: iso(4), mode: 'avion', flight_number: 'AT781', capacity_pages: 5, notes: 'Je peux récupérer vers Gare de Lyon.', status: 'ouvert' },
-    { id: 't4', traveler_id: 'u3', from_city: 'Lyon', from_country: 'France', to_city: 'Oran', to_country: 'Algérie', travel_date: iso(9), mode: 'avion', flight_number: null, capacity_pages: 10, notes: null, status: 'ouvert' },
-    { id: 't5', traveler_id: 'u6', from_city: 'Marseille', from_country: 'France', to_city: 'Tunis', to_country: 'Tunisie', travel_date: iso(12), mode: 'ferry', flight_number: null, capacity_pages: 15, notes: 'Départ du port de Marseille, rendez-vous possible la veille.', status: 'ouvert' },
-    { id: 't6', traveler_id: 'u5', from_city: 'Lille', from_country: 'France', to_city: 'Tanger', to_country: 'Maroc', travel_date: iso(15), mode: 'voiture', flight_number: null, capacity_pages: 30, notes: null, status: 'ouvert' },
-    { id: 't7', traveler_id: 'u1', from_city: 'Toulouse', from_country: 'France', to_city: 'Constantine', to_country: 'Algérie', travel_date: iso(21), mode: 'avion', flight_number: null, capacity_pages: 8, notes: null, status: 'ouvert' },
-    { id: 't8', traveler_id: ME, from_city: 'Paris', from_country: 'France', to_city: 'Oran', to_country: 'Algérie', travel_date: iso(10), mode: 'avion', flight_number: 'AH1023', capacity_pages: 10, notes: null, status: 'ouvert' },
+    { id: 't1', departure_time: '09:40', traveler_id: 'u1', from_city: 'Paris', from_country: 'France', to_city: 'Alger', to_country: 'Algérie', travel_date: iso(3), mode: 'avion', flight_number: 'AH1005', capacity_pages: 10, notes: 'Remise possible à Orly le matin du départ.', status: 'ouvert' },
+    { id: 't2', departure_time: '19:00', traveler_id: 'u2', from_city: 'Marseille', from_country: 'France', to_city: 'Alger', to_country: 'Algérie', travel_date: iso(6), mode: 'ferry', flight_number: null, capacity_pages: 20, notes: null, status: 'ouvert' },
+    { id: 't3', departure_time: '14:15', traveler_id: 'u4', from_city: 'Paris', from_country: 'France', to_city: 'Casablanca', to_country: 'Maroc', travel_date: iso(4), mode: 'avion', flight_number: 'AT781', capacity_pages: 5, notes: 'Je peux récupérer vers Gare de Lyon.', status: 'ouvert' },
+    { id: 't4', departure_time: '07:30', traveler_id: 'u3', from_city: 'Lyon', from_country: 'France', to_city: 'Oran', to_country: 'Algérie', travel_date: iso(9), mode: 'avion', flight_number: null, capacity_pages: 10, notes: null, status: 'ouvert' },
+    { id: 't5', departure_time: '18:00', traveler_id: 'u6', from_city: 'Marseille', from_country: 'France', to_city: 'Tunis', to_country: 'Tunisie', travel_date: iso(12), mode: 'ferry', flight_number: null, capacity_pages: 15, notes: 'Départ du port de Marseille, rendez-vous possible la veille.', status: 'ouvert' },
+    { id: 't6', departure_time: '06:00', traveler_id: 'u5', from_city: 'Lille', from_country: 'France', to_city: 'Tanger', to_country: 'Maroc', travel_date: iso(15), mode: 'voiture', flight_number: null, capacity_pages: 30, notes: null, status: 'ouvert' },
+    { id: 't7', departure_time: '11:20', traveler_id: 'u1', from_city: 'Toulouse', from_country: 'France', to_city: 'Constantine', to_country: 'Algérie', travel_date: iso(21), mode: 'avion', flight_number: null, capacity_pages: 8, notes: null, status: 'ouvert' },
+    { id: 't8', departure_time: '16:05', traveler_id: ME, from_city: 'Paris', from_country: 'France', to_city: 'Oran', to_country: 'Algérie', travel_date: iso(10), mode: 'avion', flight_number: 'AH1023', capacity_pages: 10, notes: null, status: 'ouvert' },
   ],
   requests: [
     { id: 'r1', trip_id: 't8', sender_id: 'u5', description: 'Acte de naissance pour ma mère', pages: 2, status: 'en_attente', created_at: ago(40), updated_at: ago(40) },
@@ -177,7 +177,7 @@ class Query implements PromiseLike<Result> {
   private runInsert(): Result {
     const now = new Date().toISOString();
     if (this.table === 'trips') {
-      const row = { id: uid(), status: 'ouvert', ...this.payload, traveler_id: ME };
+      const row = { id: uid(), status: 'ouvert', departure_time: null, ...this.payload, traveler_id: ME };
       db.trips.push(row);
       return { data: row, error: null };
     }

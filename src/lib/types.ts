@@ -17,6 +17,7 @@ export type Trip = {
   to_city: string;
   to_country: string;
   travel_date: string; // AAAA-MM-JJ
+  departure_time: string | null; // HH:MM:SS (facultatif)
   mode: TravelMode;
   flight_number: string | null;
   capacity_pages: number;

@@ -304,7 +304,7 @@ export function createDemoClient(): any {
       },
       signInWithOtp: async () => ({ data: {}, error: null }),
       verifyOtp: async ({ email, token }: { email: string; token: string }) => {
-        if (!/^\d{6}$/.test(token)) return { data: null, error: { message: 'Code invalide' } };
+        if (!/^\d{6,8}$/.test(token)) return { data: null, error: { message: 'Code invalide' } };
         setSession({ user: { id: ME, email } }, 'SIGNED_IN');
         return { data: { session }, error: null };
       },

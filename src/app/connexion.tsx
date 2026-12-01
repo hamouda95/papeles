@@ -6,7 +6,7 @@ import { AppState, KeyboardAvoidingView, Platform, View } from 'react-native';
 import { Button, Card, ErrorText, Input, Label, Muted, Screen, Title } from '@/components/ui';
 import { APP_NAME, PITCH, SLOGAN } from '@/constants/brand';
 import { colors, space } from '@/constants/theme';
-import { extractCode } from '@/lib/otp';
+import { extractCode, OTP_LENGTH, OTP_MAX } from '@/lib/otp';
 import { DEMO, supabase } from '@/lib/supabase';
 
 // Connexion sans mot de passe : on reçoit un code à 6 chiffres par e-mail.
@@ -23,6 +23,7 @@ export default function Connexion() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const lastTried = useRef<string | null>(null);
+  const pasted = useRef(false); // un code collé est complet, quelle que soit sa longueur
 
   async function sendCode() {
     setError(null);
@@ -62,7 +63,9 @@ export default function Connexion() {
 
   // Validation automatique dès que les 6 chiffres sont là (une seule tentative par code)
   useEffect(() => {
-    if (step === 'code' && code.length === 6 && lastTried.current !== code) {
+    const complete = code.length === OTP_LENGTH || code.length === OTP_MAX || (pasted.current && code.length >= 6);
+    if (step === 'code' && complete && lastTried.current !== code) {
+      pasted.current = false;
       lastTried.current = code;
       verifyCode(code);
     }
@@ -70,15 +73,24 @@ export default function Connexion() {
 
   // Saisie : on accepte aussi un collage du genre « Votre code : 123456 »
   function onChangeCode(text: string) {
-    const found = extractCode(text);
-    setCode(found ?? text.replace(/\D/g, '').slice(0, 6));
+    // Collage depuis le clavier : plusieurs caractères arrivent d'un coup
+    const found = text.length - code.length > 1 ? extractCode(text) : null;
+    if (found) {
+      pasted.current = true;
+      setCode(found);
+    } else {
+      setCode(text.replace(/\D/g, '').slice(0, OTP_MAX));
+    }
   }
 
   const pasteFromClipboard = useCallback(async (silent = false) => {
     try {
       const found = extractCode(await Clipboard.getStringAsync());
-      if (found) setCode(found);
-      else if (!silent) setError('Aucun code à 6 chiffres dans le presse-papiers. Copiez-le depuis l’e-mail.');
+      if (found) {
+        pasted.current = true;
+        setCode(found);
+      }
+      else if (!silent) setError('Aucun code dans le presse-papiers. Copiez-le depuis l’e-mail.');
     } catch {
       if (!silent) setError('Impossible de lire le presse-papiers : saisissez le code à la main.');
     }
@@ -146,8 +158,11 @@ export default function Connexion() {
                 onPress={(data) => {
                   if (data.type !== 'text') return;
                   const found = extractCode(data.text);
-                  if (found) setCode(found);
-                  else setError('Aucun code à 6 chiffres dans le presse-papiers.');
+                  if (found) {
+                    pasted.current = true;
+                    setCode(found);
+                  }
+                  else setError('Aucun code dans le presse-papiers.');
                 }}
                 acceptedContentTypes={['plain-text']}
                 backgroundColor={colors.primarySoft}

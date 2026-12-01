@@ -73,8 +73,13 @@ async function sendPush(n: Notif) {
       .map((t, i) => (t.status === 'error' && t.details?.error === 'DeviceNotRegistered' ? tokens[i].token : null))
       .filter((t): t is string => !!t);
     if (dead.length) await admin.from('push_tokens').delete().in('token', dead);
-    if (!res.ok) console.error('Expo push', res.status, JSON.stringify(json));
-    return `sent:${tickets.filter((t) => t.status === 'ok').length}`;
+    const failed = tickets.filter((t) => t.status !== 'ok');
+    if (!res.ok || failed.length) console.error('Expo push', res.status, JSON.stringify(json));
+    const errs = failed
+      .map((t) => `${t.details?.error ?? 'error'}: ${((t as { message?: string }).message ?? '').slice(0, 160)}`)
+      .join(' | ');
+    if (!tickets.length) return `http:${res.status} ${JSON.stringify(json).slice(0, 240)}`;
+    return `sent:${tickets.length - failed.length}${errs ? ` errors:${errs}` : ''}`;
   } catch (e) {
     console.error('Échec push', e);
     return 'error';
@@ -117,6 +122,9 @@ Deno.serve(async (req) => {
   const push = n.pushed_at ? 'already' : await sendPush(n);
 
   if (!n.send_email || n.emailed_at) return Response.json({ push, email: 'skipped' });
+  // Messages : si la notification est bien arrivée sur un téléphone, pas d'e-mail en plus.
+  // Les étapes importantes (demande, rendez-vous, remise, livraison) gardent leur e-mail.
+  if (n.kind === 'message' && /^sent:[1-9]/.test(push)) return Response.json({ push, email: 'push_only' });
   const { data: prefs } = await admin.from('profiles').select('email_notifications').eq('id', n.user_id).maybeSingle();
   if (prefs && prefs.email_notifications === false) return Response.json({ push, email: 'off' });
 

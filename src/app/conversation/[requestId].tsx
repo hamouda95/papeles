@@ -9,7 +9,8 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import Animated, { FadeIn, FadeInDown, LinearTransition } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
@@ -19,7 +20,8 @@ import {
   formatDuration,
   PdfBubble,
 } from '@/components/attachment-bubbles';
-import { MeetingCard } from '@/components/meeting-card';
+import { formatMeeting, MeetingCard } from '@/components/meeting-card';
+import { PressableScale } from '@/components/motion';
 import { MessagePhoto } from '@/components/message-photo';
 import { Badge, Button, Card, ErrorText, Input, Muted } from '@/components/ui';
 import { colors, radius, space } from '@/constants/theme';
@@ -59,6 +61,13 @@ export default function Conversation() {
 
 
   const isTraveler = req?.direction === 'recue';
+  const { height } = useWindowDimensions();
+  // En-tête déplié au départ seulement s'il n'y a encore aucun message
+  const [expanded, setExpanded] = useState<boolean | null>(null);
+  const [messagesLoaded, setMessagesLoaded] = useState(false);
+  useEffect(() => {
+    if (expanded === null && req && messagesLoaded) setExpanded(messages.length === 0);
+  }, [expanded, req, messagesLoaded, messages.length]);
   const hasMyPhoto = messages.some((m) => m.author_id === myId && m.photo_path);
 
   const loadRequest = useCallback(async () => {
@@ -81,6 +90,7 @@ export default function Conversation() {
       .then(({ data, error }) => {
         if (error) setError(error.message);
         else setMessages((data ?? []) as Message[]);
+        setMessagesLoaded(true);
       });
 
     // Nouveaux messages en temps réel
@@ -257,6 +267,17 @@ export default function Conversation() {
   }
 
   const canWrite = req && ['acceptee', 'remise'].includes(req.status);
+  const meetingLabel = req?.meeting_place
+    ? `📍 ${req.meeting_place}${req.meeting_at ? ` · ${formatMeeting(req.meeting_at)}` : ''}`
+    : '📍 Rendez-vous à fixer';
+  const meetingTone = req?.meeting_confirmed ? 'success' : 'warning';
+  const meetingState = req?.meeting_place
+    ? req.meeting_confirmed
+      ? 'Confirmé'
+      : req.meeting_proposed_by_me
+        ? 'En attente'
+        : 'À confirmer'
+    : 'À fixer';
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={['bottom', 'left', 'right']}>
@@ -266,35 +287,56 @@ export default function Conversation() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0}>
         {req ? (
-          <ScrollView style={{ maxHeight: 440, flexGrow: 0 }} contentContainerStyle={{ padding: space.lg, paddingBottom: 0 }}>
-            <Card>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Text style={{ fontWeight: '700', color: colors.text }}>
-                  {modeEmoji(req.mode)} {req.from_city} → {req.to_city} · {formatDate(req.travel_date)}
-                </Text>
-              </View>
-              <Muted>
-                {req.description} · {req.pages} page{req.pages > 1 ? 's' : ''}
-              </Muted>
-              <MeetingCard req={req} onChange={loadRequest} />
-              <StatusAction
-                req={req}
-                isTraveler={isTraveler}
-                hasMyPhoto={hasMyPhoto}
-                onPhoto={sendPhoto}
-                onHandedOver={() =>
-                  confirm(
-                    'Vous avez le document ?',
-                    "Confirmez seulement si vous avez vérifié l'enveloppe ouverte et que son contenu correspond à la photo.",
-                    'mark_handed_over',
-                  )
-                }
-                onDelivered={() =>
-                  confirm('Le document est arrivé ?', 'Le destinataire a bien reçu le document.', 'mark_delivered')
-                }
-              />
+          // En-tête compact (toujours visible) ; touchez-le pour déplier le détail et les actions
+          <Animated.View layout={LinearTransition.springify().damping(20)} style={{ paddingHorizontal: space.lg, paddingTop: space.sm }}>
+            <Card style={{ padding: space.md, gap: space.xs }}>
+              <PressableScale
+                onPress={() => setExpanded((v) => !v)}
+                scaleTo={0.99}
+                hapticKind="select"
+                accessibilityRole="button"
+                accessibilityLabel={expanded ? 'Réduire les détails' : 'Afficher les détails et les actions'}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={{ fontWeight: '800', color: colors.text, fontSize: 15 }} numberOfLines={1}>
+                      {modeEmoji(req.mode)} {req.from_city} → {req.to_city} · {formatDate(req.travel_date)}
+                    </Text>
+                    <Text style={{ color: colors.textMuted, fontSize: 13 }} numberOfLines={1}>
+                      {meetingLabel}
+                    </Text>
+                  </View>
+                  <Badge label={meetingState} tone={meetingTone} />
+                  <Text style={{ color: colors.primary, fontSize: 16, fontWeight: '800' }}>{expanded ? '▴' : '▾'}</Text>
+                </View>
+              </PressableScale>
+              {expanded ? (
+                <Animated.View entering={FadeInDown.springify().damping(18)}>
+                  <ScrollView style={{ maxHeight: height * 0.55 }} contentContainerStyle={{ gap: space.sm, paddingTop: space.sm }} nestedScrollEnabled>
+                    <Muted>
+                      {req.description} · {req.pages} page{req.pages > 1 ? 's' : ''}
+                    </Muted>
+                    <MeetingCard req={req} onChange={loadRequest} />
+                    <StatusAction
+                      req={req}
+                      isTraveler={isTraveler}
+                      hasMyPhoto={hasMyPhoto}
+                      onPhoto={sendPhoto}
+                      onHandedOver={() =>
+                        confirm(
+                          'Vous avez le document ?',
+                          "Confirmez seulement si vous avez vérifié l'enveloppe ouverte et que son contenu correspond à la photo.",
+                          'mark_handed_over',
+                        )
+                      }
+                      onDelivered={() =>
+                        confirm('Le document est arrivé ?', 'Le destinataire a bien reçu le document.', 'mark_delivered')
+                      }
+                    />
+                  </ScrollView>
+                </Animated.View>
+              ) : null}
             </Card>
-          </ScrollView>
+          </Animated.View>
         ) : null}
 
         <FlatList
@@ -305,10 +347,14 @@ export default function Conversation() {
           onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
           ListEmptyComponent={
             <Muted style={{ textAlign: 'center', marginTop: space.xl }}>
-              Fixez le rendez-vous avec le bouton 📍 ci-dessus, dans un lieu public. Ne partagez pas votre adresse personnelle.
+              Fixez le rendez-vous dans l'encadré ci-dessus, dans un lieu public. Ne partagez pas votre adresse personnelle.
             </Muted>
           }
-          renderItem={({ item }) => <Bubble message={item} mine={item.author_id === myId} />}
+          renderItem={({ item }) => (
+            <Animated.View entering={FadeIn.duration(250)}>
+              <Bubble message={item} mine={item.author_id === myId} />
+            </Animated.View>
+          )}
         />
 
         <ErrorText message={error} />

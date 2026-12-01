@@ -1,7 +1,10 @@
 import { router } from 'expo-router';
+import { useEffect } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import Animated, { FadeOutUp, SlideInUp } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { haptic } from '@/components/motion';
 import { colors, radius, space } from '@/constants/theme';
 import { useNotifications } from '@/lib/notifications';
 
@@ -9,6 +12,9 @@ import { useNotifications } from '@/lib/notifications';
 export function NotificationBanner() {
   const { latest, dismissLatest } = useNotifications();
   const insets = useSafeAreaInsets();
+  useEffect(() => {
+    if (latest) haptic('success');
+  }, [latest]);
   if (!latest) return null;
 
   function open() {
@@ -23,7 +29,12 @@ export function NotificationBanner() {
   }
 
   return (
-    <View pointerEvents="box-none" style={{ position: 'absolute', top: insets.top + space.sm, left: space.md, right: space.md, zIndex: 100 }}>
+    <Animated.View
+      key={latest.id}
+      entering={SlideInUp.springify().damping(16)}
+      exiting={FadeOutUp.duration(200)}
+      pointerEvents="box-none"
+      style={{ position: 'absolute', top: insets.top + space.sm, left: space.md, right: space.md, zIndex: 100 }}>
       <Pressable
         onPress={open}
         accessibilityRole="button"
@@ -49,6 +60,6 @@ export function NotificationBanner() {
           <Text style={{ color: '#C9D3D1', fontSize: 18 }}>✕</Text>
         </Pressable>
       </Pressable>
-    </View>
+    </Animated.View>
   );
 }

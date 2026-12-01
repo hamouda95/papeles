@@ -1,7 +1,6 @@
 import type { PropsWithChildren, ReactNode } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -12,7 +11,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { colors, radius, space } from '@/constants/theme';
+import { PressableScale } from '@/components/motion';
+import { colors, radius, shadow, space } from '@/constants/theme';
 
 export function Screen({ children, scroll = true }: PropsWithChildren<{ scroll?: boolean }>) {
   const body = scroll ? (
@@ -62,16 +62,16 @@ type ButtonProps = {
 export function Button({ title, onPress, variant = 'primary', loading, disabled, style }: ButtonProps) {
   const isDisabled = disabled || loading;
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       onPress={onPress}
       disabled={isDisabled}
-      style={({ pressed }) => [
+      style={[
         styles.button,
-        variant === 'primary' && { backgroundColor: colors.primary },
+        variant === 'primary' && { backgroundColor: colors.primary, ...shadow.primary },
         variant === 'secondary' && { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
         variant === 'danger' && { backgroundColor: colors.dangerSoft },
-        (pressed || isDisabled) && { opacity: 0.6 },
+        isDisabled && { opacity: 0.55 },
         style,
       ]}>
       {loading ? (
@@ -87,7 +87,7 @@ export function Button({ title, onPress, variant = 'primary', loading, disabled,
           {title}
         </Text>
       )}
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -97,11 +97,15 @@ export function Card({ children, style }: PropsWithChildren<{ style?: ViewStyle 
 
 export function Chip({ label, selected, onPress }: { label: string; selected?: boolean; onPress: () => void }) {
   return (
-    <Pressable
+    <PressableScale
       onPress={onPress}
-      style={[styles.chip, selected && { backgroundColor: colors.primary, borderColor: colors.primary }]}>
+      hapticKind="select"
+      scaleTo={0.94}
+      accessibilityRole="button"
+      accessibilityState={{ selected: !!selected }}
+      style={[styles.chip, selected && { backgroundColor: colors.text, borderColor: colors.text }]}>
       <Text style={[styles.chipText, selected && { color: '#fff' }]}>{label}</Text>
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -140,7 +144,7 @@ export function Empty({ title, hint }: { title: string; hint?: string }) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   screenContent: { padding: space.lg, gap: space.lg, paddingBottom: space.xxl * 2 },
-  title: { fontSize: 28, fontWeight: '700', color: colors.text },
+  title: { fontSize: 30, fontWeight: '800', color: colors.text, letterSpacing: -0.5 },
   label: { fontSize: 14, fontWeight: '600', color: colors.text },
   muted: { fontSize: 14, color: colors.textMuted, lineHeight: 20 },
   input: {
@@ -154,30 +158,29 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   button: {
-    minHeight: 50,
-    borderRadius: radius.md,
+    minHeight: 52,
+    borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: space.lg,
   },
-  buttonText: { fontSize: 16, fontWeight: '600' },
+  buttonText: { fontSize: 16, fontWeight: '700', letterSpacing: 0.2 },
   card: {
     backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderRadius: radius.xl,
     padding: space.lg,
     gap: space.sm,
+    ...shadow.card,
   },
   chip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
     borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
-  chipText: { fontSize: 14, color: colors.text, fontWeight: '500' },
+  chipText: { fontSize: 14, color: colors.text, fontWeight: '600' },
   badge: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill },
   badgeText: { fontSize: 12, fontWeight: '600' },
   error: { color: colors.danger, fontSize: 14 },

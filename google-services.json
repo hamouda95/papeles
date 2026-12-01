@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "495288180534",
+    "project_id": "device-streaming-efbad218",
+    "storage_bucket": "device-streaming-efbad218.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:495288180534:android:6144f660f629753b821d97",
+        "android_client_info": {
+          "package_name": "com.papeles.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDA2pDTzfpQ4vY2ofHzNNdMvuyZStOgrVs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

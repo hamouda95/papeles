@@ -1,0 +1,21 @@
+name: Préversion de test (web + Android)
+
+# Lancé à la main (depuis Claude ou `npx eas-cli workflow:run .eas/workflows/preview.yml`)
+on:
+  workflow_dispatch: {}
+
+jobs:
+  deploy_web:
+    name: Version web (lien à partager)
+    type: deploy
+    environment: preview
+    params:
+      alias: test
+
+  build_android:
+    name: APK Android (installation directe)
+    type: build
+    environment: preview
+    params:
+      platform: android
+      profile: preview

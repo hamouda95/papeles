@@ -10,6 +10,7 @@ import { Badge, Button, Card, ErrorText, Input, Muted } from '@/components/ui';
 import { colors, radius, space } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { confirmAction } from '@/lib/confirm';
+import { useNotifications } from '@/lib/notifications';
 import { formatDate, modeEmoji } from '@/lib/places';
 import { supabase } from '@/lib/supabase';
 import type { Message, MyRequestRow } from '@/lib/types';
@@ -25,6 +26,12 @@ export default function Conversation() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const listRef = useRef<FlatList<Message>>(null);
+  const { version, markRequestRead } = useNotifications();
+
+  // Les notifications de cette conversation sont lues dès qu'on l'a sous les yeux
+  useEffect(() => {
+    markRequestRead(requestId);
+  }, [requestId, version, markRequestRead]);
 
   const isTraveler = req?.direction === 'recue';
   const hasMyPhoto = messages.some((m) => m.author_id === myId && m.photo_path);

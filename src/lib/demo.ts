@@ -48,6 +48,9 @@ const db: Record<string, Row[]> = {
     { id: 'r3', trip_id: 't3', sender_id: ME, description: 'Diplôme original pour une équivalence', pages: 1, status: 'en_attente', created_at: ago(90), updated_at: ago(90) },
   ],
   identity_checks: [],
+  notifications: [
+    { id: 'n1', user_id: ME, kind: 'demande_recue', request_id: 'r1', title: '📩 Nouvelle demande de S. M.', body: 'Acte de naissance pour ma mère (2 p.) · Paris → Oran', created_at: ago(40), read_at: null },
+  ],
   messages: [
     { id: 'm1', request_id: 'r2', author_id: ME, body: 'Bonjour Karim, merci d’avoir accepté ! Vous êtes à Marseille quand ?', photo_path: null, is_system: false, created_at: ago(60 * 19) },
     { id: 'm2', request_id: 'r2', author_id: 'u2', body: 'Bonjour ! J’y suis la veille du départ. Gare Saint-Charles, 18 h, ça vous va ?', photo_path: null, is_system: false, created_at: ago(60 * 18) },
@@ -96,17 +99,27 @@ function source(table: string): Row[] {
   if (table === 'profiles') return db.profiles.filter((p) => p.id === ME).map((p) => ({ ...p, initials: initials(p) }));
   if (table === 'trips') return db.trips.filter((t) => t.traveler_id === ME);
   if (table === 'messages') return db.messages;
+  if (table === 'notifications') return db.notifications.filter((n) => n.user_id === ME);
   if (table === 'identity_checks') return db.identity_checks.filter((c) => c.user_id === ME);
   return db[table] ?? [];
 }
 
 // ---------- Temps réel simulé ----------
-type Listener = { filter?: string; cb: (payload: { new: Row }) => void };
+type Listener = { table?: string; filter?: string; cb: (payload: { new: Row }) => void };
 const listeners = new Set<Listener>();
-function emit(row: Row) {
+function emit(table: string, row: Row) {
   for (const l of listeners) {
-    if (!l.filter || l.filter === `request_id=eq.${row.request_id}`) l.cb({ new: row });
+    if (l.table !== table) continue;
+    const m = l.filter?.match(/^(\w+)=eq\.(.+)$/);
+    if (!m || String(row[m[1]]) === m[2]) l.cb({ new: row });
   }
+}
+
+// Notification simulée (comme celles que crée la vraie base)
+function pushNotification(kind: string, requestId: string | null, title: string, body: string) {
+  const n = { id: uid(), user_id: ME, kind, request_id: requestId, title, body, created_at: new Date().toISOString(), read_at: null };
+  db.notifications.push(n);
+  emit('notifications', n);
 }
 
 const AUTO_REPLIES = [
@@ -117,7 +130,7 @@ const AUTO_REPLIES = [
 
 function addMessage(row: Row) {
   db.messages.push(row);
-  emit(row);
+  emit('messages', row);
   // Petite touche démo : l'autre personne répond quelques secondes après.
   if (!row.is_system && row.author_id === ME) {
     const r = db.requests.find((x) => x.id === row.request_id)!;
@@ -129,7 +142,9 @@ function addMessage(row: Row) {
         body: AUTO_REPLIES[Math.floor(Math.random() * AUTO_REPLIES.length)], created_at: new Date().toISOString(),
       };
       db.messages.push(reply);
-      emit(reply);
+      emit('messages', reply);
+      const name = `${profile(other).first_name} ${profile(other).last_name[0]}.`;
+      pushNotification('message', row.request_id, `💬 ${name}`, reply.body);
     }, 2500);
   }
 }
@@ -149,6 +164,7 @@ class Query implements PromiseLike<Result> {
   eq(col: string, v: any) { this.filters.push((r) => r[col] === v); return this; }
   neq(col: string, v: any) { this.filters.push((r) => r[col] !== v); return this; }
   gte(col: string, v: any) { this.filters.push((r) => r[col] >= v); return this; }
+  is(col: string, v: any) { this.filters.push((r) => (r[col] ?? null) === v); return this; }
   order(col: string, opts?: { ascending?: boolean }) { this.sort = { col, asc: opts?.ascending !== false }; return this; }
   limit(n: number) { this.max = n; return this; }
   single() { this.one = true; return this; }
@@ -158,7 +174,7 @@ class Query implements PromiseLike<Result> {
   private run(): Result {
     if (this.op === 'insert') return this.runInsert();
     if (this.op === 'update') {
-      const target = this.table === 'profiles' ? db.profiles : db[this.table];
+      const target = db[this.table];
       const mine = source(this.table).map((r) => r.id);
       for (const r of target.filter((x) => mine.includes(x.id) && this.filters.every((f) => f(x)))) Object.assign(r, this.payload);
       return { data: null, error: null };
@@ -185,11 +201,16 @@ class Query implements PromiseLike<Result> {
       if (db.requests.some((r) => r.trip_id === this.payload.trip_id && r.sender_id === ME)) {
         return { data: null, error: { message: 'Doublon', code: '23505' } };
       }
-      const row = { id: uid(), status: 'en_attente', created_at: now, updated_at: now, ...this.payload, sender_id: ME };
+      const row: Row = { id: uid(), status: 'en_attente', created_at: now, updated_at: now, ...this.payload, sender_id: ME };
       db.requests.push(row);
       // Démo : le voyageur accepte tout seul au bout de quelques secondes.
       setTimeout(() => {
-        if (row.status === 'en_attente') { row.status = 'acceptee'; row.updated_at = new Date().toISOString(); }
+        if (row.status !== 'en_attente') return;
+        row.status = 'acceptee';
+        row.updated_at = new Date().toISOString();
+        const t = db.trips.find((x) => x.id === row.trip_id)!;
+        const p = profile(t.traveler_id);
+        pushNotification('demande_acceptee', row.id, `✅ ${p.first_name} ${p.last_name[0]}. accepte votre demande`, `Fixez le lieu de rendez-vous dans la conversation. ${t.from_city} → ${t.to_city}`);
       }, 6000);
       return { data: row, error: null };
     }
@@ -320,7 +341,8 @@ export function createDemoClient(): any {
     channel: () => {
       const l: Listener = { cb: () => {} };
       const ch = {
-        on: (_t: string, opts: { filter?: string }, cb: Listener['cb']) => {
+        on: (_t: string, opts: { table?: string; filter?: string }, cb: Listener['cb']) => {
+          l.table = opts.table;
           l.filter = opts.filter;
           l.cb = cb;
           return ch;

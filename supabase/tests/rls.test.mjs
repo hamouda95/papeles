@@ -234,3 +234,34 @@ if (process.argv.length > 6) {
   const g = (await as(B, `select has_table_privilege('anon', 'public.trip_search', 'select') as anon_ok`)).rows[0];
   g.anon_ok === false ? ok('la vue reste fermée aux visiteurs non connectés') : fail('trip_search ouverte à anon');
 }
+
+// ---------------- Notifications ----------------
+if (process.argv.length > 7) {
+  console.log('  — notifications —');
+  const kindsA = (await as(A, `select kind from notifications order by created_at`)).rows.map((r) => r.kind);
+  const kindsB = (await as(B, `select kind from notifications order by created_at`)).rows.map((r) => r.kind);
+  kindsA.includes('demande_recue') && kindsA.includes('demande_annulee') && kindsA.includes('message') && kindsA.includes('document_livre')
+    ? ok('le voyageur est notifié : demande reçue, annulée, message, livraison') : fail('A : ' + kindsA.join(','));
+  kindsB.includes('demande_acceptee') && kindsB.includes('document_remis') && kindsB.includes('rdv_confirme') && kindsB.includes('identite_validee')
+    ? ok('l’expéditeur est notifié : acceptation, remise, rendez-vous, identité') : fail('B : ' + kindsB.join(','));
+  const first = (await as(A, `select title from notifications where kind='demande_recue' order by created_at limit 1`)).rows[0];
+  first.title.includes('K. S.') ? ok('avant acceptation, la notification ne montre que les initiales (« K. S. »)') : fail('titre : ' + first.title);
+  (await as(C, `select * from notifications`)).rows.length === 0 ? ok('un tiers ne voit aucune notification des autres') : fail('fuite notifications');
+  await expectError('impossible de créer une notification soi-même', () =>
+    as(B, `insert into notifications (user_id, kind, title, body) values ('${A}','x','faux','faux')`));
+  await expectError('impossible de modifier le texte d’une notification', () =>
+    as(A, `update notifications set title='piraté'`));
+  const marked = await as(A, `update notifications set read_at = now() where read_at is null returning id`);
+  marked.rows.length > 0 && (await as(A, `select count(*)::int c from notifications where read_at is null`)).rows[0].c === 0
+    ? ok('on peut marquer ses notifications comme lues') : fail('lecture');
+  const other = await as(B, `update notifications set read_at = now() where user_id = '${A}' returning id`);
+  other.rows.length === 0 ? ok('impossible de marquer celles des autres') : fail('read_at d’autrui');
+
+  // Anti-spam e-mail : un seul e-mail par conversation toutes les 30 min
+  const reqM = (await as(B, `select id from my_requests where from_city = 'Lyon'`)).rows[0].id;
+  await as(B, `insert into messages (request_id, author_id, body) values ('${reqM}','${B}','Message 1')`);
+  await as(B, `insert into messages (request_id, author_id, body) values ('${reqM}','${B}','Message 2')`);
+  const flags = (await as(A, `select send_email from notifications where kind='message' and request_id='${reqM}' order by created_at`)).rows.map((r) => r.send_email);
+  flags.length === 2 && flags[0] === true && flags[1] === false
+    ? ok('2 messages rapprochés → 2 notifications, 1 seul e-mail') : fail('flags ' + JSON.stringify(flags));
+}

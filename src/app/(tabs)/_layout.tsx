@@ -3,9 +3,11 @@ import { NativeTabs } from 'expo-router/native-tabs';
 import { Platform, Text } from 'react-native';
 
 import { colors } from '@/constants/theme';
+import { useNotifications } from '@/lib/notifications';
 
 // Mobile : vraie barre d'onglets native (iOS / Android).
 function MobileTabs() {
+  const { unread } = useNotifications();
   return (
     <NativeTabs backgroundColor={colors.surface} labelStyle={{ selected: { color: colors.primary } }}>
       <NativeTabs.Trigger name="index">
@@ -21,6 +23,7 @@ function MobileTabs() {
       <NativeTabs.Trigger name="demandes">
         <NativeTabs.Trigger.Label>Demandes</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'envelope', selected: 'envelope.fill' }} md="mail" />
+        <NativeTabs.Trigger.Badge hidden={unread === 0}>{String(unread)}</NativeTabs.Trigger.Badge>
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="profil">
@@ -38,6 +41,7 @@ const icon = (glyph: string) =>
   };
 
 function WebTabs() {
+  const { unread } = useNotifications();
   return (
     <Tabs
       screenOptions={{
@@ -49,7 +53,15 @@ function WebTabs() {
       }}>
       <Tabs.Screen name="index" options={{ title: 'Rechercher', tabBarIcon: icon('🔍') }} />
       <Tabs.Screen name="trajets" options={{ title: 'Mes trajets', tabBarIcon: icon('✈️') }} />
-      <Tabs.Screen name="demandes" options={{ title: 'Demandes', tabBarIcon: icon('✉️') }} />
+      <Tabs.Screen
+        name="demandes"
+        options={{
+          title: 'Demandes',
+          tabBarIcon: icon('✉️'),
+          tabBarBadge: unread > 0 ? unread : undefined,
+          tabBarBadgeStyle: { backgroundColor: colors.accent, color: '#fff', fontSize: 11 },
+        }}
+      />
       <Tabs.Screen name="profil" options={{ title: 'Profil', tabBarIcon: icon('👤') }} />
     </Tabs>
   );

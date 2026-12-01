@@ -5,7 +5,9 @@ import { useEffect, type PropsWithChildren } from 'react';
 import { Platform, View } from 'react-native';
 
 import { colors } from '@/constants/theme';
+import { NotificationBanner } from '@/components/notification-banner';
 import { AuthProvider, useAuth } from '@/lib/auth';
+import { NotificationsProvider } from '@/lib/notifications';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -76,10 +78,13 @@ function WebFrame({ children }: PropsWithChildren) {
 export default function RootLayout() {
   return (
     <AuthProvider>
-      <StatusBar style="dark" />
-      <WebFrame>
-        <RootNavigator />
-      </WebFrame>
+      <NotificationsProvider>
+        <StatusBar style="dark" />
+        <WebFrame>
+          <RootNavigator />
+          <NotificationBanner />
+        </WebFrame>
+      </NotificationsProvider>
     </AuthProvider>
   );
 }

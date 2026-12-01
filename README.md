@@ -76,6 +76,18 @@ Tests de sécurité (Postgres embarqué, aucune connexion nécessaire) :
 npm run test:db
 ```
 
+## Notifications
+
+La base crée une notification à chaque événement (demande reçue, acceptée, message, rendez-vous,
+remise, livraison, identité). Elles alimentent :
+- la **pastille** sur l'onglet Demandes et la **bannière** en direct dans l'app (temps réel) ;
+- un **e-mail** envoyé par la fonction Edge `supabase/functions/notify` (Gmail SMTP, port 465).
+  Les messages rapprochés d'une même conversation ne déclenchent qu'un e-mail toutes les 30 min.
+
+Réglage nécessaire une fois : Supabase → Edge Functions → **Secrets** → ajouter
+`GMAIL_APP_PASSWORD` (le mot de passe d'application Gmail de contact.papeles@gmail.com).
+Optionnel : `APP_URL` (lien dans les e-mails, par défaut https://papeles--test.expo.app).
+
 ## Valider une vérification d'identité (admin)
 
 Dans Supabase : **Storage → identites** pour voir la pièce et le selfie, puis dans le **SQL Editor** :

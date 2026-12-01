@@ -5,6 +5,7 @@ import { ActivityIndicator, Text, View } from 'react-native';
 import { Badge, Button, Card, Chip, ChipRow, Empty, ErrorText, Muted, Screen, Title } from '@/components/ui';
 import { colors, space } from '@/constants/theme';
 import { confirmAction } from '@/lib/confirm';
+import { useNotifications } from '@/lib/notifications';
 import { formatDate, modeEmoji } from '@/lib/places';
 import { supabase } from '@/lib/supabase';
 import type { MyRequestRow, RequestStatus } from '@/lib/types';
@@ -24,6 +25,7 @@ export default function Demandes() {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { version, markAllRead } = useNotifications();
 
   const load = useCallback(async () => {
     setError(null);
@@ -33,10 +35,12 @@ export default function Demandes() {
     else setRows((data ?? []) as MyRequestRow[]);
   }, []);
 
+  // À l'ouverture de l'onglet (et à chaque nouvelle notification) : on recharge et on marque comme lu
   useFocusEffect(
     useCallback(() => {
       load();
-    }, [load]),
+      markAllRead();
+    }, [load, markAllRead, version]),
   );
 
   async function respond(id: string, accept: boolean) {

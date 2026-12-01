@@ -156,7 +156,7 @@ class Query implements PromiseLike<Result> {
   private sort?: { col: string; asc: boolean };
   private max?: number;
   private one = false;
-  private op: 'select' | 'insert' | 'update' = 'select';
+  private op: 'select' | 'insert' | 'update' | 'delete' = 'select';
   private payload: Row = {};
 
   constructor(private table: string) {}
@@ -165,15 +165,25 @@ class Query implements PromiseLike<Result> {
   eq(col: string, v: any) { this.filters.push((r) => r[col] === v); return this; }
   neq(col: string, v: any) { this.filters.push((r) => r[col] !== v); return this; }
   gte(col: string, v: any) { this.filters.push((r) => r[col] >= v); return this; }
+  lte(col: string, v: any) { this.filters.push((r) => r[col] <= v); return this; }
+  in(col: string, vs: any[]) { this.filters.push((r) => vs.includes(r[col])); return this; }
+  delete() { this.op = 'delete'; return this; }
+  maybeSingle() { this.one = true; this.maybe = true; return this; }
   is(col: string, v: any) { this.filters.push((r) => (r[col] ?? null) === v); return this; }
   order(col: string, opts?: { ascending?: boolean }) { this.sort = { col, asc: opts?.ascending !== false }; return this; }
   limit(n: number) { this.max = n; return this; }
   single() { this.one = true; return this; }
+  private maybe = false;
   insert(row: Row) { this.op = 'insert'; this.payload = row; return this; }
   update(fields: Row) { this.op = 'update'; this.payload = fields; return this; }
 
   private run(): Result {
     if (this.op === 'insert') return this.runInsert();
+    if (this.op === 'delete') {
+      const target = db[this.table] ?? [];
+      db[this.table] = target.filter((x: Row) => !this.filters.every((f) => f(x)));
+      return { data: null, error: null };
+    }
     if (this.op === 'update') {
       const target = db[this.table];
       const mine = source(this.table).map((r) => r.id);
@@ -187,7 +197,7 @@ class Query implements PromiseLike<Result> {
     }
     if (this.max) rows = rows.slice(0, this.max);
     rows = rows.map((r) => ({ ...r }));
-    if (this.one) return rows[0] ? { data: rows[0], error: null } : { data: null, error: { message: 'Introuvable' } };
+    if (this.one) return rows[0] ? { data: rows[0], error: null } : { data: null, error: this.maybe ? null : { message: 'Introuvable' } };
     return { data: rows, error: null };
   }
 

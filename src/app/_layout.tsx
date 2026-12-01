@@ -7,6 +7,9 @@ import { Platform, View } from 'react-native';
 import { colors } from '@/constants/theme';
 import { NotificationBanner } from '@/components/notification-banner';
 import { AuthProvider, useAuth } from '@/lib/auth';
+// Une erreur dans un écran affiche un message avec « Réessayer » au lieu d'une page blanche
+export { ErrorBoundary } from 'expo-router';
+
 import { NotificationsProvider } from '@/lib/notifications';
 import { usePushNavigation } from '@/lib/push';
 

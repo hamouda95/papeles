@@ -6,8 +6,10 @@ import { Card, Muted } from '@/components/ui';
 import { memberSince, TrustLine } from '@/components/trust';
 import { flagEmoji } from '@/lib/geo';
 import { colors, radius, space } from '@/constants/theme';
-import { formatDate, formatTime, modeEmoji } from '@/lib/places';
+import { formatDate, formatTime } from '@/lib/places';
 import type { TravelMode } from '@/lib/types';
+import { CalendarDays, FileText } from 'lucide-react-native';
+import { ModeIcon } from '@/components/icons';
 
 type TripLike = {
   from_city: string;
@@ -68,7 +70,7 @@ export function TripCard({ trip, footer, badge, onPress }: Props) {
             <TrustLine rating={trip.traveler_rating} reviews={trip.traveler_reviews} deliveries={trip.traveler_deliveries} />
           </View>
           <View style={styles.modePill}>
-            <Text style={{ fontSize: 18 }}>{modeEmoji(trip.mode)}</Text>
+            <ModeIcon mode={trip.mode} size={20} color={colors.primary} />
           </View>
         </View>
       ) : null}
@@ -80,13 +82,13 @@ export function TripCard({ trip, footer, badge, onPress }: Props) {
             {trip.from_city}
           </Text>
           <Text style={styles.meta}>
-            {flagOf(trip.from_country ?? 'France')} {trip.departure_time ? formatTime(trip.departure_time) : 'Départ'}
+            {flagOf(trip.from_country ?? 'France')} {trip.departure_time ? formatTime(trip.departure_time) : (trip.from_country ?? '')}
           </Text>
         </View>
         <View style={styles.line}>
           <View style={styles.dot} />
           <View style={styles.dash} />
-          {!trip.traveler_initials ? <Text style={{ fontSize: 16 }}>{modeEmoji(trip.mode)}</Text> : null}
+          {!trip.traveler_initials ? <ModeIcon mode={trip.mode} size={18} color={colors.primary} /> : null}
           <View style={styles.dash} />
           <View style={[styles.dot, { backgroundColor: colors.primary }]} />
         </View>
@@ -102,14 +104,16 @@ export function TripCard({ trip, footer, badge, onPress }: Props) {
 
       <View style={styles.pills}>
         <View style={[styles.pill, soon ? { backgroundColor: colors.accentSoft } : null]}>
+          <CalendarDays size={15} color={soon ? colors.accent : colors.textMuted} />
           <Text style={[styles.pillText, soon ? { color: colors.accent } : null]}>
-            📅 {formatDate(trip.travel_date)}
+            {formatDate(trip.travel_date)}
             {soon ? ` · ${soon}` : ''}
           </Text>
         </View>
         {trip.capacity_pages ? (
           <View style={styles.pill}>
-            <Text style={styles.pillText}>📄 {trip.capacity_pages} pages max</Text>
+            <FileText size={15} color={colors.textMuted} />
+            <Text style={styles.pillText}>{trip.capacity_pages} pages max</Text>
           </View>
         ) : null}
       </View>
@@ -168,6 +172,6 @@ const styles = StyleSheet.create({
   dot: { width: 8, height: 8, borderRadius: 4, borderWidth: 2, borderColor: colors.primary, backgroundColor: colors.surface },
   dash: { width: 18, height: 2, borderRadius: 1, backgroundColor: colors.border },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  pill: { backgroundColor: colors.background, paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius.pill },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.background, paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius.pill },
   pillText: { fontSize: 13, fontWeight: '600', color: colors.text },
 });

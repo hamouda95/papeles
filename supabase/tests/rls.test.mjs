@@ -673,3 +673,15 @@ if (has('confiance_donnees')) {
   const gone = (await db.query(`select (select count(*)::int from auth.users where id = '${D}') u, (select count(*)::int from profiles where id = '${D}') p, (select count(*)::int from trips where traveler_id = '${D}') t`)).rows[0];
   gone.u === 0 && gone.p === 0 && gone.t === 0 ? ok('compte supprimé avec ses données') : fail(JSON.stringify(gone));
 }
+if (has('finitions')) {
+  console.log('  — finitions —');
+  await db.exec(`update trips set created_at = created_at - interval '2 days'`);
+  await as(A, `insert into trips (traveler_id, from_city, from_country, to_city, to_country, travel_date, mode)
+               values ('${A}','Bordeaux','France','Agadir','Maroc', current_date + 30, 'avion')`);
+  await expectError('même trajet publié deux fois refusé', () => as(A, `insert into trips (traveler_id, from_city, from_country, to_city, to_country, travel_date, mode)
+               values ('${A}','Bordeaux','France','Agadir','Maroc', current_date + 30, 'avion')`));
+  await as(A, `update trips set status = 'annule' where from_city = 'Bordeaux' and to_city = 'Agadir'`);
+  await as(A, `insert into trips (traveler_id, from_city, from_country, to_city, to_country, travel_date, mode)
+               values ('${A}','Bordeaux','France','Agadir','Maroc', current_date + 30, 'avion')`);
+  ok('republier après annulation possible');
+}

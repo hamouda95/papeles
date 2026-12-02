@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 
 import { AlertsCard } from '@/components/alerts-card';
+import { EditName } from '@/components/edit-name';
 import { NotificationSettings } from '@/components/notification-settings';
 import { HeroPage } from '@/components/page-hero';
 import { memberSince } from '@/components/trust';
@@ -25,7 +26,7 @@ export default function Profil() {
   const rating = stats?.rating != null && stats.reviews > 0 ? Number(stats.rating).toLocaleString('fr-FR', { minimumFractionDigits: 1 }) : '—';
 
   return (
-    <HeroPage title="Profil" subtitle={memberSince(stats?.member_since) ?? ' '}>
+    <HeroPage title="Profil" subtitle={(memberSince(stats?.member_since) ?? ' ').replace(/^m/, 'M')}>
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
           <View
@@ -57,8 +58,9 @@ export default function Profil() {
           <Stat value={profile?.verified ? '✓' : '—'} label="identité" />
         </View>
         <Muted>Les autres utilisateurs voient seulement « {profile?.initials} » jusqu'au rendez-vous confirmé.</Muted>
+        <EditName />
         {!profile?.verified ? (
-          <Button title="🪪 Vérifier mon identité" onPress={() => router.push('/verification')} />
+          <Button title="Vérifier mon identité" onPress={() => router.push('/verification')} />
         ) : null}
       </Card>
 
@@ -67,7 +69,7 @@ export default function Profil() {
       <NotificationSettings />
 
       <Card style={{ backgroundColor: colors.primarySoft, borderColor: colors.primarySoft }}>
-        <Label>💚 Soutenir {APP_NAME}</Label>
+        <Label>Soutenir {APP_NAME}</Label>
         <Muted>L'app est gratuite et sans publicité. Un petit don aide à payer les serveurs et la vérification des membres.</Muted>
         <Button title="Faire un don" onPress={() => router.push('/soutenir')} />
       </Card>
@@ -89,7 +91,7 @@ export default function Profil() {
         <Muted>Un voyageur ne vient pas, un document perdu, un comportement gênant : voyez « Que faire si… » ou écrivez-nous.</Muted>
         <Button title="Règles, douane et « Que faire si… »" variant="secondary" onPress={() => router.push('/regles')} />
         <Button
-          title="✉️ Contacter l'équipe"
+          title="Contacter l'équipe"
           variant="secondary"
           onPress={() =>
             Linking.openURL(
@@ -128,5 +130,5 @@ const styles = StyleSheet.create({
   stats: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.background, borderRadius: 16, paddingVertical: space.md },
   vsep: { width: 1, alignSelf: 'stretch', backgroundColor: colors.border },
   statValue: { fontSize: 22, fontWeight: '900', color: colors.text },
-  statLabel: { fontSize: 12, fontWeight: '700', color: colors.textMuted },
+  statLabel: { fontSize: 12, fontWeight: '700', color: colors.textMuted, textAlign: 'center' },
 });

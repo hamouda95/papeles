@@ -9,9 +9,9 @@ import { HeroPage } from '@/components/page-hero';
 import { Card, Empty, ErrorText } from '@/components/ui';
 import { colors, radius, space } from '@/constants/theme';
 import { useNotifications } from '@/lib/notifications';
-import { modeEmoji } from '@/lib/places';
 import { supabase } from '@/lib/supabase';
 import type { MyRequestRow } from '@/lib/types';
+import { ModeIcon } from '@/components/icons';
 
 const CHAT_STATUSES = ['acceptee', 'remise', 'livree', 'annulee'];
 
@@ -122,7 +122,9 @@ function ConversationRow({ r, last }: { r: MyRequestRow; last: boolean }) {
       style={[styles.row, !last && styles.sep]}>
       <View style={[styles.avatar, closed && { backgroundColor: colors.background }]}>
         <Text style={[styles.avatarText, closed && { color: colors.textMuted }]}>{initials}</Text>
-        <Text style={styles.mode}>{modeEmoji(r.mode)}</Text>
+        <View style={styles.mode}>
+          <ModeIcon mode={r.mode} size={12} color={colors.primary} />
+        </View>
       </View>
       <View style={{ flex: 1, gap: 2 }}>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: space.sm }}>
@@ -155,7 +157,7 @@ const styles = StyleSheet.create({
   sep: { borderBottomWidth: 1, borderBottomColor: colors.border },
   avatar: { width: 50, height: 50, borderRadius: 25, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
   avatarText: { fontSize: 16, fontWeight: '900', color: colors.primary },
-  mode: { position: 'absolute', right: -4, bottom: -4, fontSize: 14 },
+  mode: { position: 'absolute', right: -4, bottom: -4, width: 22, height: 22, borderRadius: 11, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
   name: { flex: 1, fontSize: 16, fontWeight: '800', color: colors.text },
   time: { fontSize: 12, color: colors.textMuted },
   route: { fontSize: 12, color: colors.textMuted, fontWeight: '600' },

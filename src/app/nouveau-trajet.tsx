@@ -17,11 +17,15 @@ import { supabase } from '@/lib/supabase';
 import type { TravelMode } from '@/lib/types';
 import { ALIASES } from '@/lib/geo';
 import { useGutter } from '@/lib/layout';
+import { CalendarDays, Clock } from 'lucide-react-native';
+import { ModeIcon } from '@/components/icons';
 
 // Europe <-> Afrique, dans les deux sens (villes seulement)
 const CITIES: Place[] = ALL_CITIES.map((c): Place => ({ kind: 'city', name: c.name, country: c.country, aliases: ALIASES[c.name] }));
-// Heures proposées : toutes les 30 min
-const TIMES = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
+// Heure en deux touches : l'heure, puis les minutes (par 5)
+const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
+const MINUTES = Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, '0'));
+const PAGE_STEPS = [5, 10, 20, 30, 50];
 
 function addDays(n: number) {
   const d = new Date();
@@ -30,10 +34,11 @@ function addDays(n: number) {
 }
 
 // Champ cliquable qui ouvre une feuille (date, heure)
-function PickerField({ icon, label, value, onPress }: { icon: string; label: string; value: string | null; onPress: () => void }) {
+function PickerField({ icon, label, value, onPress }: { icon: 'date' | 'heure'; label: string; value: string | null; onPress: () => void }) {
+  const I = icon === 'date' ? CalendarDays : Clock;
   return (
-    <PressableScale onPress={onPress} scaleTo={0.98} hapticKind="select" accessibilityRole="button" style={styles.field}>
-      <Text style={{ fontSize: 18 }}>{icon}</Text>
+    <PressableScale onPress={onPress} scaleTo={0.98} hapticKind="select" accessibilityRole="button" accessibilityLabel={`${label} : ${value ?? 'à choisir'}`} style={styles.field}>
+      <I size={18} color={colors.primary} />
       <Text style={[styles.fieldText, !value && { color: colors.textMuted, fontWeight: '600' }]} numberOfLines={1}>
         {value ?? label}
       </Text>
@@ -52,7 +57,8 @@ export default function NouveauTrajet() {
   const inOneYear = addDays(365);
   const [date, setDate] = useState<string | null>(null);
   const [time, setTime] = useState<string | null>(null); // « HH:MM »
-  const [mode, setMode] = useState<TravelMode>('avion');
+  const [mode, setMode] = useState<TravelMode | null>(null);
+  const [hour, setHour] = useState<string | null>(null); // étape 1 du choix de l'heure
   const [flightNumber, setFlightNumber] = useState('');
   const [pages, setPages] = useState(10);
   const [notes, setNotes] = useState('');
@@ -70,6 +76,10 @@ export default function NouveauTrajet() {
       setError('Choisissez la date du voyage.');
       return;
     }
+    if (!mode) {
+      setError('Choisissez votre moyen de transport.');
+      return;
+    }
     setLoading(true);
     const { error } = await supabase.from('trips').insert({
       traveler_id: session!.user.id,
@@ -85,9 +95,9 @@ export default function NouveauTrajet() {
       notes: notes.trim() || null,
     });
     setLoading(false);
-    if (error) setError(error.message);
+    if (error) setError(error.code === '23505' ? 'Vous avez déjà publié ce trajet pour cette date : retrouvez-le dans Trajets.' : error.message);
     else {
-      toast('Trajet publié ✓ Les expéditeurs peuvent vous écrire.');
+      toast('Trajet publié. Les expéditeurs peuvent vous écrire.');
       router.back();
     }
   }
@@ -98,8 +108,8 @@ export default function NouveauTrajet() {
         {/* Itinéraire */}
         <View style={[styles.card, { zIndex: 20 }]}>
           <Label>Votre trajet</Label>
-          <PlaceSearch icon="🛫" placeholder="D'où partez-vous ?" places={otherSide(CITIES, to)} value={from} onChange={setFrom} flagOf={flagOf} />
-          <PlaceSearch icon="🛬" placeholder="Où allez-vous ?" places={otherSide(CITIES, from)} value={to} onChange={setTo} flagOf={flagOf} />
+          <PlaceSearch icon="depart" placeholder="D'où partez-vous ?" places={otherSide(CITIES, to)} value={from} onChange={setFrom} flagOf={flagOf} />
+          <PlaceSearch icon="arrivee" placeholder="Où allez-vous ?" places={otherSide(CITIES, from)} value={to} onChange={setTo} flagOf={flagOf} />
         </View>
 
         {/* Quand */}
@@ -110,6 +120,8 @@ export default function NouveauTrajet() {
               { label: 'Demain', iso: addDays(1) },
               { label: 'Dans 3 j', iso: addDays(3) },
               { label: 'Dans 1 sem.', iso: addDays(7) },
+              { label: 'Dans 2 sem.', iso: addDays(14) },
+              { label: 'Dans 1 mois', iso: addDays(30) },
             ].map((q) => (
               <PressableScale
                 key={q.label}
@@ -123,10 +135,10 @@ export default function NouveauTrajet() {
           </View>
           <View style={{ flexDirection: 'row', gap: space.sm }}>
             <View style={{ flex: 3 }}>
-              <PickerField icon="📅" label="Date" value={date ? formatDate(date) : null} onPress={() => setSheet('date')} />
+              <PickerField icon="date" label="Date" value={date ? formatDate(date) : null} onPress={() => setSheet('date')} />
             </View>
             <View style={{ flex: 2 }}>
-              <PickerField icon="🕐" label="Heure" value={time ? formatTime(time) : null} onPress={() => setSheet('time')} />
+              <PickerField icon="heure" label="Heure" value={time ? formatTime(time) : null} onPress={() => setSheet('time')} />
             </View>
           </View>
           <Muted style={{ fontSize: 13 }}>L'heure est facultative, mais elle aide à fixer le rendez-vous avant le départ.</Muted>
@@ -147,7 +159,7 @@ export default function NouveauTrajet() {
                   accessibilityRole="button"
                   accessibilityState={{ selected: on }}
                   style={[styles.mode, on && styles.modeOn]}>
-                  <Text style={{ fontSize: 22 }}>{m.emoji}</Text>
+                  <ModeIcon mode={m.value} size={24} color={on ? colors.primary : colors.text} />
                   <Text style={[styles.modeText, on && { color: colors.primary }]}>{m.label}</Text>
                 </PressableScale>
               );
@@ -168,14 +180,30 @@ export default function NouveauTrajet() {
             <Muted style={{ fontSize: 13 }}>Documents A4, enveloppe ouverte</Muted>
           </View>
           <View style={styles.stepper}>
-            <PressableScale onPress={() => setPages((p) => Math.max(1, p - 1))} style={styles.stepBtn} accessibilityLabel="Moins de pages">
+            <PressableScale onPress={() => setPages((p) => Math.max(1, p - 1))} style={styles.stepBtn} accessibilityRole="button" accessibilityLabel="Moins de pages">
               <Text style={styles.stepTxt}>−</Text>
             </PressableScale>
-            <Text style={styles.stepVal}>{pages}</Text>
-            <PressableScale onPress={() => setPages((p) => Math.min(50, p + 1))} style={styles.stepBtn} accessibilityLabel="Plus de pages">
+            <Text style={styles.stepVal} accessibilityLiveRegion="polite" accessibilityLabel={`${pages} pages`}>
+              {pages}
+            </Text>
+            <PressableScale onPress={() => setPages((p) => Math.min(50, p + 1))} style={styles.stepBtn} accessibilityRole="button" accessibilityLabel="Plus de pages">
               <Text style={styles.stepTxt}>+</Text>
             </PressableScale>
           </View>
+        </View>
+        <View style={[styles.quick, { marginTop: -space.sm }]}>
+          {PAGE_STEPS.map((n) => (
+            <PressableScale
+              key={n}
+              onPress={() => setPages(n)}
+              hapticKind="select"
+              scaleTo={0.95}
+              accessibilityRole="button"
+              accessibilityState={{ selected: pages === n }}
+              style={[styles.quickChip, pages === n && styles.quickChipOn]}>
+              <Text style={[styles.quickText, pages === n && { color: '#fff' }]}>{n} pages</Text>
+            </PressableScale>
+          ))}
         </View>
 
         {/* Note */}
@@ -215,28 +243,57 @@ export default function NouveauTrajet() {
         />
       </BottomSheet>
 
-      <BottomSheet visible={sheet === 'time'} title="Heure de départ" onClose={() => setSheet(null)}>
-        <ScrollView style={{ maxHeight: 360 }}>
+      <BottomSheet
+        visible={sheet === 'time'}
+        title={hour ? `Départ à ${Number(hour)}h… et les minutes ?` : 'Heure de départ'}
+        onClose={() => {
+          setSheet(null);
+          setHour(null);
+        }}>
+        <ScrollView style={{ maxHeight: 380 }}>
           <View style={styles.timeGrid}>
-            <PressableScale
-              onPress={() => {
-                setTime(null);
-                setSheet(null);
-              }}
-              style={[styles.timeCell, { width: '100%' }, time === null && styles.timeOn]}>
-              <Text style={[styles.timeText, time === null && { color: '#fff' }]}>Pas encore connue</Text>
-            </PressableScale>
-            {TIMES.map((t) => (
-              <PressableScale
-                key={t}
-                onPress={() => {
-                  setTime(t);
-                  setSheet(null);
-                }}
-                style={[styles.timeCell, time === t && styles.timeOn]}>
-                <Text style={[styles.timeText, time === t && { color: '#fff' }]}>{formatTime(t)}</Text>
-              </PressableScale>
-            ))}
+            {!hour ? (
+              <>
+                <PressableScale
+                  onPress={() => {
+                    setTime(null);
+                    setSheet(null);
+                  }}
+                  style={[styles.timeCell, { width: '100%' }, time === null && styles.timeOn]}>
+                  <Text style={[styles.timeText, time === null && { color: '#fff' }]}>Pas encore connue</Text>
+                </PressableScale>
+                {HOURS.map((h) => (
+                  <PressableScale
+                    key={h}
+                    onPress={() => setHour(h)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${Number(h)} heures`}
+                    style={[styles.timeCell, time?.startsWith(h) && styles.timeOn]}>
+                    <Text style={[styles.timeText, time?.startsWith(h) && { color: '#fff' }]}>{Number(h)}h</Text>
+                  </PressableScale>
+                ))}
+              </>
+            ) : (
+              <>
+                {MINUTES.map((m) => (
+                  <PressableScale
+                    key={m}
+                    onPress={() => {
+                      setTime(`${hour}:${m}`);
+                      setHour(null);
+                      setSheet(null);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${Number(hour)} heures ${Number(m)}`}
+                    style={styles.timeCell}>
+                    <Text style={styles.timeText}>{`${Number(hour)}h${m}`}</Text>
+                  </PressableScale>
+                ))}
+                <PressableScale onPress={() => setHour(null)} style={[styles.timeCell, { width: '100%' }]} accessibilityRole="button">
+                  <Text style={styles.timeText}>‹ Changer l'heure</Text>
+                </PressableScale>
+              </>
+            )}
           </View>
         </ScrollView>
       </BottomSheet>
@@ -259,11 +316,13 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   fieldText: { flex: 1, fontSize: 15, fontWeight: '700', color: colors.text },
-  quick: { flexDirection: 'row', gap: space.sm },
+  quick: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   quickChip: {
-    flex: 1,
+    flexGrow: 1,
     alignItems: 'center',
-    paddingVertical: 9,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    minHeight: 40,
     borderRadius: radius.pill,
     backgroundColor: colors.background,
   },

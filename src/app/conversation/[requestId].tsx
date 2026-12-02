@@ -33,10 +33,12 @@ import { colors, radius, space } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { confirmAction } from '@/lib/confirm';
 import { useNotifications } from '@/lib/notifications';
-import { formatDate, modeEmoji } from '@/lib/places';
+import { formatDate } from '@/lib/places';
 import { supabase } from '@/lib/supabase';
 import type { Message, MyRequestRow } from '@/lib/types';
 import { useGutter } from '@/lib/layout';
+import { ModeIcon } from '@/components/icons';
+import { Camera, Mic, Paperclip, type LucideIcon } from 'lucide-react-native';
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_VOICE_MS = 120_000;
@@ -337,9 +339,12 @@ export default function Conversation() {
                 accessibilityLabel={expanded ? 'Réduire les détails' : 'Afficher les détails et les actions'}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
                   <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={{ fontWeight: '800', color: colors.text, fontSize: 15 }} numberOfLines={1}>
-                      {modeEmoji(req.mode)} {req.from_city} → {req.to_city} · {formatDate(req.travel_date)}
-                    </Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <ModeIcon mode={req.mode} size={16} color={colors.primary} />
+                      <Text style={{ fontWeight: '800', color: colors.text, fontSize: 15, flexShrink: 1 }} numberOfLines={1}>
+                        {req.from_city} → {req.to_city} · {formatDate(req.travel_date)}
+                      </Text>
+                    </View>
                     <Text style={{ color: colors.textMuted, fontSize: 13 }} numberOfLines={1}>
                       {isTraveler ? 'Vous portez ce document' : 'Vous envoyez ce document'} · {meetingLabel}
                     </Text>
@@ -454,8 +459,8 @@ export default function Conversation() {
               backgroundColor: colors.surface,
               alignItems: 'flex-end',
             }}>
-            <IconButton label="Joindre un PDF" glyph="📎" onPress={sendPdf} disabled={sending} />
-            <IconButton label="Envoyer une photo" glyph="📷" onPress={sendPhoto} disabled={sending} />
+            <IconButton label="Joindre un PDF" Icon={Paperclip} onPress={sendPdf} disabled={sending} />
+            <IconButton label="Envoyer une photo" Icon={Camera} onPress={sendPhoto} disabled={sending} />
             <Input
               value={text}
               onChangeText={setText}
@@ -476,7 +481,7 @@ export default function Conversation() {
             {text.trim() ? (
               <Button title="Envoyer" onPress={sendText} loading={sending} style={{ minHeight: 44 }} />
             ) : (
-              <IconButton label="Enregistrer un message vocal" glyph="🎤" onPress={startRecording} disabled={sending} filled />
+              <IconButton label="Enregistrer un message vocal" Icon={Mic} onPress={startRecording} disabled={sending} filled />
             )}
           </View>
         ) : (
@@ -530,7 +535,7 @@ function StatusAction(props: {
     ) : (
       <View style={{ gap: space.sm }}>
         <Muted>Au moment de la remise : vérifiez l'enveloppe ouverte, puis photographiez son contenu.</Muted>
-        <Button title="📷 Photographier le contenu" variant="secondary" onPress={props.onPhoto} />
+        <Button title="Photographier le contenu" variant="secondary" onPress={props.onPhoto} />
       </View>
     );
   }
@@ -544,7 +549,7 @@ function StatusAction(props: {
       <View style={{ gap: space.sm }}>
         <Badge label="Livré ✓" tone="success" />
         <Muted>Papeles est gratuit et bénévole. Un petit don aide à le faire vivre.</Muted>
-        <Button title="💚 Soutenir Papeles" variant="secondary" onPress={() => router.push('/soutenir')} />
+        <Button title="Soutenir Papeles" variant="secondary" onPress={() => router.push('/soutenir')} />
       </View>
     );
   }
@@ -594,7 +599,7 @@ function Bubble({ message, mine, who }: { message: Message; mine: boolean; who: 
   );
 }
 
-function IconButton(props: { glyph: string; label: string; onPress: () => void; disabled?: boolean; filled?: boolean }) {
+function IconButton(props: { Icon: LucideIcon; label: string; onPress: () => void; disabled?: boolean; filled?: boolean }) {
   return (
     <Pressable
       onPress={props.onPress}
@@ -610,7 +615,7 @@ function IconButton(props: { glyph: string; label: string; onPress: () => void; 
         backgroundColor: props.filled ? colors.primary : colors.primarySoft,
         opacity: pressed || props.disabled ? 0.6 : 1,
       })}>
-      <Text style={{ fontSize: 18 }}>{props.glyph}</Text>
+      <props.Icon size={20} color={props.filled ? '#fff' : colors.primary} />
     </Pressable>
   );
 }

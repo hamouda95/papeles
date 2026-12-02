@@ -7,8 +7,9 @@ import { PressableScale } from '@/components/motion';
 import { flagOf } from '@/components/trip-card';
 import { TrustLine } from '@/components/trust';
 import { colors, radius, space } from '@/constants/theme';
-import { formatTime, modeEmoji } from '@/lib/places';
+import { formatTime } from '@/lib/places';
 import type { TripSearchRow } from '@/lib/types';
+import { ModeIcon } from '@/components/icons';
 
 function dateParts(iso: string) {
   const [y, m, d] = iso.split('-').map(Number);
@@ -28,8 +29,7 @@ export function TripRow({ trip, onPress, last }: { trip: TripSearchRow; onPress:
   const d = dateParts(trip.travel_date);
   const meta = [
     trip.departure_time ? formatTime(trip.departure_time) : null,
-    `${modeEmoji(trip.mode)}`,
-    trip.capacity_pages ? `${trip.capacity_pages} p. max` : null,
+    trip.capacity_pages ? `${trip.capacity_pages} pages max` : null,
   ].filter(Boolean);
   return (
     <PressableScale
@@ -47,8 +47,13 @@ export function TripRow({ trip, onPress, last }: { trip: TripSearchRow; onPress:
         <Text style={styles.route} numberOfLines={2}>
           {trip.from_city} → {trip.to_city} {flagOf(trip.to_country)}
         </Text>
+        <View style={[styles.metaLine, { flexWrap: 'nowrap' }]}>
+          <ModeIcon mode={trip.mode} size={15} />
+          <Text style={[styles.meta, { flexShrink: 1 }]} numberOfLines={1}>
+            {meta.join(' · ')}
+          </Text>
+        </View>
         <View style={styles.metaLine}>
-          <Text style={styles.meta}>{meta.join(' · ')}</Text>
           <Text style={[styles.meta, { fontWeight: '800', color: colors.text }]}>{trip.traveler_initials}</Text>
           {trip.traveler_verified ? (
             <Text style={styles.verified}>✓ vérifié</Text>

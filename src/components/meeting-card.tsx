@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { MapPin } from 'lucide-react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Badge, Button, Chip, ChipRow, ErrorText, Input, Label, Muted } from '@/components/ui';
+import { Badge, Button, Chip, ErrorText, Input, Label, Muted } from '@/components/ui';
 import { colors, radius, space } from '@/constants/theme';
 import { formatDate, MEETING_SPOTS, toIsoDate } from '@/lib/places';
 import { supabase } from '@/lib/supabase';
@@ -20,7 +21,7 @@ export function formatMeeting(at: string) {
     .replace(':', 'h')}`;
 }
 
-// Jours possibles : d'aujourd'hui jusqu'au jour du départ
+// Jours possibles : les 14 derniers jours avant le départ (au plus tôt aujourd'hui)
 function candidateDays(travelDate: string) {
   const days: string[] = [];
   const d = new Date();
@@ -30,8 +31,16 @@ function candidateDays(travelDate: string) {
     days.push(iso);
     d.setDate(d.getDate() + 1);
   }
-  return days;
+  return days.slice(-14);
 }
+
+// Créneaux regroupés par moment de la journée (grille, pas de ruban à faire défiler)
+const PERIODS = [
+  { key: 'matin', label: 'Matin', from: 6, to: 12 },
+  { key: 'aprem', label: 'Après-midi', from: 12, to: 18 },
+  { key: 'soir', label: 'Soir', from: 18, to: 24 },
+] as const;
+type Period = (typeof PERIODS)[number]['key'];
 
 export function MeetingCard({ req, onChange }: { req: MyRequestRow; onChange: () => void }) {
   const [editing, setEditing] = useState(false);
@@ -40,6 +49,7 @@ export function MeetingCard({ req, onChange }: { req: MyRequestRow; onChange: ()
   const days = candidateDays(req.travel_date);
   const [day, setDay] = useState<string | null>(days.at(-1) === req.travel_date && days.length > 1 ? days.at(-2)! : days[0] ?? null);
   const [slot, setSlot] = useState<{ h: number; m: number } | null>({ h: 18, m: 0 });
+  const [period, setPeriod] = useState<Period>('soir');
 
   // Dernier créneau possible : départ moins 2 h (sans heure connue : jusqu'à 23 h 30 la veille ou le jour même)
   const limit = (() => {
@@ -57,6 +67,12 @@ export function MeetingCard({ req, onChange }: { req: MyRequestRow; onChange: ()
       return true;
     });
   const slots = slotsFor(day);
+  // Moment de la journée affiché : celui choisi s'il a des créneaux, sinon le premier qui en a
+  const inPeriod = (k: Period) => {
+    const p = PERIODS.find((x) => x.key === k)!;
+    return slots.filter((s) => s.h >= p.from && s.h < p.to);
+  };
+  const shownPeriod: Period = inPeriod(period).length ? period : (PERIODS.find((p) => inPeriod(p.key).length)?.key ?? period);
   const chosenAt = (() => {
     if (!day || !slot) return null;
     const [y, m, d] = day.split('-').map(Number);
@@ -114,7 +130,10 @@ export function MeetingCard({ req, onChange }: { req: MyRequestRow; onChange: ()
     return (
       <View style={{ gap: space.sm, padding: space.md, borderRadius: radius.md, backgroundColor: colors.primarySoft }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space.sm }}>
-          <Text style={{ fontWeight: '700', color: colors.text, flexShrink: 1 }}>📍 {req.meeting_place}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
+            <MapPin size={16} color={colors.primary} />
+            <Text style={{ fontWeight: '700', color: colors.text, flexShrink: 1 }}>{req.meeting_place}</Text>
+          </View>
           {req.meeting_confirmed ? (
             <Badge label="Confirmé" tone="success" />
           ) : (
@@ -143,7 +162,7 @@ export function MeetingCard({ req, onChange }: { req: MyRequestRow; onChange: ()
   if (req.status !== 'acceptee') return null;
 
   if (!editing) {
-    return <Button title="📍 Fixer le lieu de rendez-vous" variant="secondary" onPress={() => setEditing(true)} />;
+    return <Button title="Fixer le lieu de rendez-vous" variant="secondary" onPress={() => setEditing(true)} />;
   }
 
   // Formulaire de proposition
@@ -151,12 +170,19 @@ export function MeetingCard({ req, onChange }: { req: MyRequestRow; onChange: ()
     <View style={{ gap: space.sm, padding: space.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border }}>
       <Label>Où ? Un lieu public de {req.from_city}</Label>
       <Muted>Jamais votre domicile : gares et aéroports sont fréquentés et faciles à trouver.</Muted>
-      <ChipRow>
-        {spots.map((s) => (
-          <Chip key={s} label={s} selected={spot === s} onPress={() => setSpot(s)} />
+      <View style={{ gap: space.xs }}>
+        {[...spots, 'autre'].map((s) => (
+          <Pressable
+            key={s}
+            onPress={() => setSpot(s)}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: spot === s }}
+            style={[styles.spot, spot === s && styles.spotOn]}>
+            <MapPin size={16} color={spot === s ? colors.primary : colors.textMuted} />
+            <Text style={[styles.spotText, spot === s && { color: colors.primary }]}>{s === 'autre' ? 'Autre lieu public' : s}</Text>
+          </Pressable>
         ))}
-        <Chip label="Autre lieu public" selected={spot === 'autre'} onPress={() => setSpot('autre')} />
-      </ChipRow>
+      </View>
       {spot === 'autre' ? (
         <Input value={custom} onChangeText={setCustom} placeholder="ex. Café en face de la gare, 12 rue…" maxLength={120} />
       ) : null}
@@ -165,7 +191,7 @@ export function MeetingCard({ req, onChange }: { req: MyRequestRow; onChange: ()
       {days.length === 0 ? (
         <Muted>Le départ est passé.</Muted>
       ) : (
-        <ChipRow>
+        <View style={styles.wrap}>
           {days.map((d) => (
             <Chip
               key={d}
@@ -174,7 +200,7 @@ export function MeetingCard({ req, onChange }: { req: MyRequestRow; onChange: ()
               onPress={() => setDay(d)}
             />
           ))}
-        </ChipRow>
+        </View>
       )}
 
       <Label>À quelle heure ?</Label>
@@ -184,16 +210,19 @@ export function MeetingCard({ req, onChange }: { req: MyRequestRow; onChange: ()
       {slots.length === 0 ? (
         <Muted>Plus de créneau possible ce jour-là : choisissez un autre jour.</Muted>
       ) : (
-        <ChipRow>
-          {slots.map((s) => (
-            <Chip
-              key={s.label}
-              label={s.label}
-              selected={slot?.h === s.h && slot?.m === s.m}
-              onPress={() => setSlot({ h: s.h, m: s.m })}
-            />
-          ))}
-        </ChipRow>
+        <>
+          <View style={styles.wrap}>
+            {PERIODS.map((p) => {
+              const n = slots.filter((s) => s.h >= p.from && s.h < p.to).length;
+              return n ? <Chip key={p.key} label={p.label} selected={shownPeriod === p.key} onPress={() => setPeriod(p.key)} /> : null;
+            })}
+          </View>
+          <View style={styles.wrap}>
+            {inPeriod(shownPeriod).map((s) => (
+                <Chip key={s.label} label={s.label} selected={slot?.h === s.h && slot?.m === s.m} onPress={() => setSlot({ h: s.h, m: s.m })} />
+              ))}
+          </View>
+        </>
       )}
 
       {place && chosenAt && slot && slots.some((s) => s.h === slot.h && s.m === slot.m) ? (
@@ -212,3 +241,20 @@ export function MeetingCard({ req, onChange }: { req: MyRequestRow; onChange: ()
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  spot: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    minHeight: 44,
+    paddingHorizontal: space.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  spotOn: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+  spotText: { flex: 1, fontSize: 15, fontWeight: '600', color: colors.text },
+});

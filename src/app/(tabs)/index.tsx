@@ -26,9 +26,16 @@ import { useGutter } from '@/lib/layout';
 const WHEN: Option[] = [
   { key: '7', label: '7 prochains jours' },
   { key: '14', label: '14 prochains jours' },
-  { key: '31', label: '31 prochains jours' },
+  { key: '31', label: 'Dans le mois' },
+  { key: '92', label: 'Dans les 3 mois' },
+  { key: '183', label: 'Dans les 6 mois' },
 ];
-type Sheet = 'when' | 'mode' | null;
+const SORTS: Option[] = [
+  { key: 'date', label: 'Départ le plus proche' },
+  { key: 'note', label: 'Mieux notés' },
+  { key: 'remises', label: 'Plus de remises réussies' },
+];
+type Sheet = 'when' | 'mode' | 'sort' | null;
 
 // Lieux proposés dans les deux champs (Europe <-> Afrique, dans les deux sens)
 const ALL_PLACES: Place[] = [
@@ -67,6 +74,7 @@ export default function Rechercher() {
   const [within, setWithin] = useState<string | null>(null);
   const [mode, setMode] = useState<TravelMode | null>(null);
   const [verifiedOnly, setVerifiedOnly] = useState(false);
+  const [sort, setSort] = useState<string>('date');
   const [sheet, setSheet] = useState<Sheet>(null);
 
   const [trips, setTrips] = useState<TripSearchRow[]>([]);
@@ -139,6 +147,13 @@ export default function Rechercher() {
     setVerifiedOnly(false);
   }
 
+  // Tri local (la base renvoie par date)
+  const sorted = useMemo(() => {
+    if (sort === 'note') return [...trips].sort((a, b) => (b.traveler_rating ?? 0) - (a.traveler_rating ?? 0) || (b.traveler_reviews ?? 0) - (a.traveler_reviews ?? 0));
+    if (sort === 'remises') return [...trips].sort((a, b) => (b.traveler_deliveries ?? 0) - (a.traveler_deliveries ?? 0));
+    return trips;
+  }, [trips, sort]);
+
   // Trajet déjà demandé : on montre la demande au lieu de rouvrir le formulaire
   function openTrip(t: TripSearchRow) {
     if (t.my_request_status) router.push({ pathname: '/demandes', params: { tab: 'envoyee' } });
@@ -175,9 +190,11 @@ export default function Rechercher() {
         {/* Recherche façon Google Flights : on tape, les villes sont suggérées */}
         <View style={[styles.filters, { paddingHorizontal: gutter }]}>
           <View style={styles.searchCard}>
-            <PlaceSearch icon="🛫" placeholder="D'où part le document ?" places={otherSide(ALL_PLACES, dest)} allPlaces={ALL_PLACES} excludedHint={sideHint(dest, 'départ')} value={fromPlace} onChange={setFromPlace} flagOf={flagOf} />
-            <PlaceSearch icon="🛬" placeholder="Où va-t-il ? (ville ou pays)" places={otherSide(ALL_PLACES, fromPlace)} allPlaces={ALL_PLACES} excludedHint={sideHint(fromPlace, 'arrivée')} value={dest} onChange={setDest} flagOf={flagOf} />
-            {/* Inverser le sens, comme sur Google Flights */}
+            <View style={{ marginRight: 52, gap: space.sm }}>
+            <PlaceSearch icon="depart" placeholder="D'où part le document ?" places={otherSide(ALL_PLACES, dest)} allPlaces={ALL_PLACES} excludedHint={sideHint(dest, 'départ')} value={fromPlace} onChange={setFromPlace} flagOf={flagOf} />
+            <PlaceSearch icon="arrivee" placeholder="Vers où ? Ville ou pays" places={otherSide(ALL_PLACES, fromPlace)} allPlaces={ALL_PLACES} excludedHint={sideHint(fromPlace, 'arrivée')} value={dest} onChange={setDest} flagOf={flagOf} />
+            </View>
+            {/* Inverser le sens, comme sur Google Flights : à droite des deux champs */}
             <PressableScale
               onPress={() => {
                 setFromPlace(dest);
@@ -201,7 +218,7 @@ export default function Rechercher() {
               accessibilityRole="switch"
               accessibilityState={{ checked: verifiedOnly }}
               style={[styles.toggle, verifiedOnly && { backgroundColor: colors.success, borderColor: colors.success }]}>
-              <Text style={[styles.toggleText, verifiedOnly && { color: '#fff' }]}>✓ Vérifiés</Text>
+              <Text style={[styles.toggleText, verifiedOnly && { color: '#fff' }]}>{verifiedOnly ? '✓ Vérifiés' : 'Vérifiés seulement'}</Text>
             </PressableScale>
           </View>
           <View style={styles.resultsHeader}>
@@ -209,6 +226,11 @@ export default function Rechercher() {
               {countLabel}
               {searching && !loading ? '  ·  …' : ''}
             </Text>
+            {trips.length > 1 ? (
+              <Text style={styles.sortLink} onPress={() => setSheet('sort')} accessibilityRole="button">
+                Trier ▾
+              </Text>
+            ) : null}
             {activeCount > 0 ? (
               <Text style={styles.reset} onPress={resetFilters} accessibilityRole="button">
                 Effacer ({activeCount})
@@ -259,8 +281,8 @@ export default function Rechercher() {
           ) : (
             <Appear>
               <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
-                {trips.map((t, i) => (
-                  <TripRow key={t.id} trip={t} last={i === trips.length - 1} onPress={() => openTrip(t)} />
+                {sorted.map((t, i) => (
+                  <TripRow key={t.id} trip={t} last={i === sorted.length - 1} onPress={() => openTrip(t)} />
                 ))}
               </Card>
             </Appear>
@@ -281,6 +303,15 @@ export default function Rechercher() {
         onClose={() => setSheet(null)}
       />
       <OptionSheet
+        visible={sheet === 'sort'}
+        title="Trier les voyageurs"
+        allLabel="Départ le plus proche"
+        options={SORTS.slice(1)}
+        selected={sort === 'date' ? null : sort}
+        onSelect={(k) => setSort(k ?? 'date')}
+        onClose={() => setSheet(null)}
+      />
+      <OptionSheet
         visible={sheet === 'mode'}
         title="Moyen de transport"
         allLabel="Tous"
@@ -296,9 +327,10 @@ export default function Rechercher() {
 const styles = StyleSheet.create({
   hero: { paddingHorizontal: space.lg, paddingBottom: space.xl + space.lg, gap: 2 },
   nearbyTitle: { fontSize: 13, fontWeight: '800', color: colors.textMuted, textTransform: 'uppercase', letterSpacing: 0.3, marginTop: space.xs },
+  sortLink: { color: colors.primary, fontWeight: '700', fontSize: 14, marginLeft: 'auto', marginRight: space.md, paddingVertical: space.sm },
   swap: {
     position: 'absolute',
-    right: space.md + space.md,
+    right: space.md,
     top: '50%',
     marginTop: -22,
     width: 44,

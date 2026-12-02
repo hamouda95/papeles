@@ -102,7 +102,7 @@ export default function MesTrajets() {
                 footer={
                   <View style={{ gap: space.xs }}>
                     {s.total ? (
-                      <Button title="📩 Voir les demandes" onPress={() => router.push({ pathname: '/demandes', params: { tab: 'recue' } })} />
+                      <Button title="Voir les demandes" onPress={() => router.push({ pathname: '/demandes', params: { tab: 'recue' } })} />
                     ) : null}
                     <Text accessibilityRole="button" onPress={() => cancelTrip(t)} style={{ color: colors.danger, fontWeight: '700', textAlign: 'center', paddingVertical: space.sm }}>
                       Annuler ce trajet

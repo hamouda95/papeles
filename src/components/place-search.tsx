@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { colors, radius, space } from '@/constants/theme';
+import { MapPin, PlaneLanding, PlaneTakeoff } from 'lucide-react-native';
 
 export type Place = { kind: 'city' | 'country'; name: string; country: string; aliases?: string[] };
 
@@ -17,11 +18,12 @@ const fold = (s: string) =>
     .trim();
 
 type Props = {
-  icon: string;
+  icon: 'depart' | 'arrivee';
   placeholder: string;
   places: Place[];
   allPlaces?: Place[]; // tous les lieux, pour expliquer pourquoi une ville tapée n'est pas proposée
   excludedHint?: string;
+  clearInset?: number; // place à laisser à droite du ✕ (bouton ⇅ de la recherche)
   value: Place | null;
   onChange: (p: Place | null) => void;
   flagOf: (country: string) => string;
@@ -42,7 +44,7 @@ const rank = (p: Place) => {
   return j >= 0 ? 100 + j : 1000;
 };
 
-export function PlaceSearch({ icon, placeholder, places, allPlaces, excludedHint, value, onChange, flagOf }: Props) {
+export function PlaceSearch({ icon, placeholder, places, allPlaces, excludedHint, clearInset = 0, value, onChange, flagOf }: Props) {
   const [text, setText] = useState('');
   const [open, setOpen] = useState(false);
   const input = useRef<ComponentRef<typeof TextInput>>(null);
@@ -94,7 +96,9 @@ export function PlaceSearch({ icon, placeholder, places, allPlaces, excludedHint
     // Le champ ouvert passe au premier plan : la liste flotte par-dessus le reste
     <View style={{ zIndex: open ? 50 : 1, elevation: open ? 12 : 0 }}>
       <View style={[styles.field, open && styles.fieldFocused]}>
-        <Text style={styles.icon}>{icon}</Text>
+        <View style={{ width: 22, flexShrink: 0, alignItems: 'center' }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          {icon === 'depart' ? <PlaneTakeoff size={20} color={colors.primary} /> : <PlaneLanding size={20} color={colors.primary} />}
+        </View>
         <TextInput
           ref={input}
           value={open ? text : shown}
@@ -117,7 +121,12 @@ export function PlaceSearch({ icon, placeholder, places, allPlaces, excludedHint
           accessibilityLabel={placeholder}
         />
         {value && !open ? (
-          <Pressable onPress={() => onChange(null)} hitSlop={14} accessibilityRole="button" accessibilityLabel={`Effacer ${placeholder}`}>
+          <Pressable
+            onPress={() => onChange(null)}
+            hitSlop={14}
+            accessibilityRole="button"
+            accessibilityLabel={`Effacer ${placeholder}`}
+            style={{ marginRight: clearInset }}>
             <Text style={styles.clear}>✕</Text>
           </Pressable>
         ) : null}
@@ -131,7 +140,13 @@ export function PlaceSearch({ icon, placeholder, places, allPlaces, excludedHint
               onPress={() => pick(p)}
               style={({ pressed }) => [styles.sug, pressed && { backgroundColor: colors.background }]}
               accessibilityRole="button">
-              <Text style={styles.sugIcon}>{p.kind === 'country' ? flagOf(p.country) || '🌍' : '📍'}</Text>
+              {p.kind === 'country' ? (
+                <Text style={styles.sugIcon}>{flagOf(p.country) || '🌍'}</Text>
+              ) : (
+                <View style={{ width: 28, alignItems: 'center' }}>
+                  <MapPin size={20} color={colors.textMuted} />
+                </View>
+              )}
               <View style={{ flex: 1 }}>
                 {highlight(p.name)}
                 <Text style={styles.sugHint}>{p.kind === 'country' ? 'Toutes les villes du pays' : p.country}</Text>
@@ -166,7 +181,7 @@ const styles = StyleSheet.create({
   },
   fieldFocused: { borderColor: colors.primary },
   icon: { fontSize: 18 },
-  input: { flex: 1, fontSize: 16, fontWeight: '700', color: colors.text, paddingVertical: 12, outlineStyle: 'none' } as object,
+  input: { flex: 1, minWidth: 0, fontSize: 16, fontWeight: '700', color: colors.text, paddingVertical: 12, outlineStyle: 'none' } as object,
   clear: { fontSize: 16, color: colors.textMuted, fontWeight: '700', paddingHorizontal: 4 },
   list: {
     position: 'absolute',

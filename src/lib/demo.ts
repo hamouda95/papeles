@@ -266,6 +266,10 @@ class Query implements PromiseLike<Result> {
   private runInsert(): Result {
     const now = new Date().toISOString();
     if (this.table === 'trips') {
+      const p = this.payload;
+      if (db.trips.some((t) => t.traveler_id === ME && t.status !== 'annule' && t.from_city === p.from_city && t.to_city === p.to_city && t.travel_date === p.travel_date)) {
+        return { data: null, error: { message: 'Doublon', code: '23505' } };
+      }
       const row = { id: uid(), status: 'ouvert', departure_time: null, ...this.payload, traveler_id: ME };
       db.trips.push(row);
       return { data: row, error: null };

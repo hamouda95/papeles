@@ -1,4 +1,4 @@
-// Bouton « 🔔 Me prévenir » de la recherche : crée une alerte pour la
+// Bouton « Me prévenir » de la recherche : crée une alerte pour la
 // destination tapée (ville ou pays) et, si renseignée, la ville de départ.
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
@@ -11,6 +11,7 @@ import { alertLabel, createAlert, listAlerts, type AlertCountry, type NewAlert }
 import type { TripAlert } from '@/lib/types';
 import { isKnownCountry } from '@/lib/geo';
 import { toast } from '@/lib/confirm';
+import { Bell, BellRing } from 'lucide-react-native';
 
 type Props = { from: Place | null; dest: Place | null; compact?: boolean };
 
@@ -51,24 +52,25 @@ export function AlertCta({ from, dest, compact }: Props) {
       return;
     }
     setDone(true);
-    toast('Alerte créée 🔔');
+    toast('Alerte créée');
   }
 
-  const active =
-    done ||
-    (!!alert &&
-      existing.some(
+  // Une alerte existante couvre celle-ci (même route, ou plus large : tout le pays, tout départ)
+  const cover = alert
+    ? existing.find(
         (a) =>
-          (a.from_country ?? null) === alert.from_country &&
-          (a.from_city ?? null) === alert.from_city &&
-          (a.to_city ?? null) === alert.to_city &&
-          a.to_country === alert.to_country,
-      ));
+          a.to_country === alert.to_country &&
+          (!a.to_city || a.to_city === alert.to_city) &&
+          (!a.from_city || a.from_city === alert.from_city) &&
+          (!a.from_country || a.from_country === alert.from_country),
+      )
+    : undefined;
+  const active = done || !!cover;
 
   if (!alert) {
     return (
       <View style={[styles.box, compact && styles.compact]}>
-        <Text style={styles.icon}>🔔</Text>
+        <Bell size={22} color={colors.accent} />
         <Text style={[styles.hint, { flex: 1 }]}>Choisissez une destination pour être prévenu dès qu'un voyageur y part.</Text>
       </View>
     );
@@ -77,18 +79,18 @@ export function AlertCta({ from, dest, compact }: Props) {
   return (
     <Animated.View entering={FadeIn} style={[styles.box, compact && styles.compact]}>
       {active ? (
-        <Animated.Text entering={ZoomIn.springify()} style={styles.icon}>
-          ✅
-        </Animated.Text>
+        <Animated.View entering={ZoomIn.springify()}>
+          <BellRing size={22} color={colors.success} />
+        </Animated.View>
       ) : (
-        <Text style={styles.icon}>🔔</Text>
+        <Bell size={22} color={colors.accent} />
       )}
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={styles.title} numberOfLines={2}>
           {active ? 'Alerte active : on vous prévient' : 'Alerte nouveau départ'}
         </Text>
         <Text style={styles.hint} numberOfLines={2}>
-          {error ?? alertLabel(alert)}
+          {error ?? (cover && !done && (cover.to_city !== alert.to_city || cover.from_city !== alert.from_city) ? `Déjà couverte par « ${alertLabel(cover)} »` : alertLabel(alert))}
         </Text>
       </View>
       {active ? null : (

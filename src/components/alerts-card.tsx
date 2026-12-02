@@ -23,13 +23,25 @@ export function AlertsCard() {
     }, [load]),
   );
 
+  const [removed, setRemoved] = useState<TripAlert | null>(null);
   async function remove(a: TripAlert) {
     setAlerts((list) => list?.filter((x) => x.id !== a.id) ?? null);
     const err = await deleteAlert(a.id);
     if (err) {
       setError(err);
       load();
+      return;
     }
+    setRemoved(a);
+    setTimeout(() => setRemoved((r) => (r?.id === a.id ? null : r)), 6000);
+  }
+  async function undo() {
+    if (!removed) return;
+    const { from_country, from_city, to_city, to_country } = removed;
+    setRemoved(null);
+    const err = await createAlert({ from_country, from_city, to_city, to_country });
+    if (err) setError(err);
+    load();
   }
 
   async function addCountry(country: (typeof ALERT_COUNTRIES)[number]) {
@@ -44,7 +56,10 @@ export function AlertsCard() {
 
   return (
     <Card>
-      <Label>🔔 Mes alertes</Label>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Label>Mes alertes</Label>
+        {alerts ? <Text style={{ fontSize: 13, fontWeight: '700', color: colors.textMuted }}>{alerts.length}/10</Text> : null}
+      </View>
       <Muted>Une notification dès qu'un voyageur publie un trajet qui correspond (1 e-mail par jour au plus).</Muted>
       {alerts && alerts.length > 0 ? (
         <View style={{ gap: space.xs }}>
@@ -69,6 +84,16 @@ export function AlertsCard() {
           </PressableScale>
         ))}
       </View>
+      {removed ? (
+        <Animated.View entering={FadeIn} style={[styles.row, { paddingRight: space.md }]}>
+          <Text style={[styles.label, { color: colors.textMuted, fontWeight: '600' }]} numberOfLines={1}>
+            Alerte supprimée
+          </Text>
+          <Text onPress={undo} accessibilityRole="button" style={{ color: colors.primary, fontWeight: '800', paddingVertical: space.sm }}>
+            Annuler
+          </Text>
+        </Animated.View>
+      ) : null}
       <ErrorText message={error} />
     </Card>
   );

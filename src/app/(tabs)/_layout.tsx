@@ -4,6 +4,7 @@ import { Platform, Text } from 'react-native';
 
 import { colors } from '@/constants/theme';
 import { useNotifications } from '@/lib/notifications';
+import { Mail, MessageCircle, Plane, Search, User, type LucideIcon } from 'lucide-react-native';
 
 // Mobile : vraie barre d'onglets native (iOS / Android).
 function MobileTabs() {
@@ -41,14 +42,10 @@ function MobileTabs() {
 }
 
 // Web (aperçu en ligne) : barre d'onglets classique en bas de l'écran.
-const icon = (glyph: string) =>
+const icon = (I: LucideIcon) =>
   function TabIcon({ focused }: { focused: boolean }) {
     // Décoratif : le lecteur d'écran lit déjà le nom de l'onglet
-    return (
-      <Text style={{ fontSize: 20, opacity: focused ? 1 : 0.55 }} aria-hidden importantForAccessibility="no" accessibilityElementsHidden>
-        {glyph}
-      </Text>
-    );
+    return <I size={22} color={focused ? colors.primary : colors.textMuted} strokeWidth={focused ? 2.4 : 2} aria-hidden />;
   };
 
 function WebTabs() {
@@ -62,13 +59,13 @@ function WebTabs() {
         tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border, height: 64, paddingTop: 6 },
         tabBarLabelStyle: { fontSize: 12, fontWeight: '600' },
       }}>
-      <Tabs.Screen name="index" options={{ title: 'Chercher', tabBarIcon: icon('🔍') }} />
-      <Tabs.Screen name="trajets" options={{ title: 'Trajets', tabBarIcon: icon('✈️') }} />
+      <Tabs.Screen name="index" options={{ title: 'Chercher', tabBarIcon: icon(Search) }} />
+      <Tabs.Screen name="trajets" options={{ title: 'Trajets', tabBarIcon: icon(Plane) }} />
       <Tabs.Screen
         name="demandes"
         options={{
           title: 'Demandes',
-          tabBarIcon: icon('✉️'),
+          tabBarIcon: icon(Mail),
           tabBarBadge: unread > 0 ? unread : undefined,
           tabBarBadgeStyle: { backgroundColor: colors.accent, color: '#fff', fontSize: 11 },
         }}
@@ -77,12 +74,12 @@ function WebTabs() {
         name="messages"
         options={{
           title: 'Messages',
-          tabBarIcon: icon('💬'),
+          tabBarIcon: icon(MessageCircle),
           tabBarBadge: unreadMessages > 0 ? unreadMessages : undefined,
           tabBarBadgeStyle: { backgroundColor: colors.accent, color: '#fff', fontSize: 11 },
         }}
       />
-      <Tabs.Screen name="profil" options={{ title: 'Profil', tabBarIcon: icon('👤') }} />
+      <Tabs.Screen name="profil" options={{ title: 'Profil', tabBarIcon: icon(User) }} />
     </Tabs>
   );
 }

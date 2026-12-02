@@ -13,9 +13,10 @@ import { Button, Card, Empty, ErrorText } from '@/components/ui';
 import { colors, radius, space } from '@/constants/theme';
 import { confirmAction, toast } from '@/lib/confirm';
 import { useNotifications } from '@/lib/notifications';
-import { formatDate, modeEmoji } from '@/lib/places';
+import { formatDate } from '@/lib/places';
 import { supabase } from '@/lib/supabase';
 import type { MyRequestRow, RequestStatus } from '@/lib/types';
+import { ModeIcon } from '@/components/icons';
 
 // Prochaine étape, en une phrase, selon qui regarde
 function nextStep(r: MyRequestRow): string | null {
@@ -113,8 +114,8 @@ export default function Demandes() {
       {memberFor ? <MemberSheet requestId={memberFor} visible onClose={() => setMemberFor(null)} /> : null}
       <Segmented
         options={[
-          { key: 'recue', label: 'Reçues', count: pendingReceived },
-          { key: 'envoyee', label: 'Envoyées', count: activeSent },
+          { key: 'recue', label: 'Reçues', count: rows.filter((r) => r.direction === 'recue').length },
+          { key: 'envoyee', label: 'Envoyées', count: rows.filter((r) => r.direction === 'envoyee').length },
         ]}
         value={tab}
         onChange={setTab}
@@ -155,9 +156,12 @@ export default function Demandes() {
                     <Text style={styles.route} numberOfLines={1}>
                       {r.from_city} → {r.to_city}
                     </Text>
-                    <Text style={styles.sub}>
-                      {modeEmoji(r.mode)} {formatDate(r.travel_date)} · {r.pages} page{r.pages > 1 ? 's' : ''}
-                    </Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
+                      <ModeIcon mode={r.mode} size={14} />
+                      <Text style={styles.sub}>
+                        {formatDate(r.travel_date)} · {r.pages} page{r.pages > 1 ? 's' : ''}
+                      </Text>
+                    </View>
                   </View>
                   {r.unread_count ? (
                     <View style={styles.unread}>
@@ -203,7 +207,7 @@ export default function Demandes() {
 
                 {open ? (
                   <Button
-                    title={r.status === 'livree' ? (r.my_review_rating ? 'Voir la conversation' : '⭐ Laisser un avis') : '💬 Ouvrir la conversation'}
+                    title={r.status === 'livree' ? (r.my_review_rating ? 'Voir la conversation' : 'Laisser un avis') : 'Ouvrir la conversation'}
                     variant={r.status === 'livree' && r.my_review_rating ? 'secondary' : 'primary'}
                     onPress={() => router.push({ pathname: '/conversation/[requestId]', params: { requestId: r.id } })}
                   />

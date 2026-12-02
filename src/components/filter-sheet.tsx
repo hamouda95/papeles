@@ -1,6 +1,6 @@
 // Filtres compacts façon « slicers » : une pastille par filtre (Pays ▾, Départ ▾…),
 // qui ouvre une feuille de choix en bas de l'écran (avec recherche pour les villes).
-import { useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -86,6 +86,25 @@ export function OptionSheet({ visible, title, options, selected, onSelect, onClo
               })}
               {filtered.length === 0 ? <Text style={styles.hint}>Aucun résultat</Text> : null}
             </ScrollView>
+          </Animated.View>
+        </Animated.View>
+      ) : null}
+    </Modal>
+  );
+}
+
+// Feuille générique en bas de l'écran (calendrier, heures…)
+export function BottomSheet({ visible, title, onClose, children }: { visible: boolean; title: string; onClose: () => void; children: ReactNode }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
+      {visible ? (
+        <Animated.View entering={FadeIn.duration(150)} style={styles.backdrop}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Fermer" />
+          <Animated.View entering={SlideInDown.springify().damping(20)} style={[styles.sheet, { paddingBottom: insets.bottom + space.lg }]}>
+            <View style={styles.handle} />
+            <Text style={styles.title}>{title}</Text>
+            {children}
           </Animated.View>
         </Animated.View>
       ) : null}

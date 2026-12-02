@@ -38,9 +38,6 @@ function RootNavigator() {
         headerTitleStyle: { color: colors.text },
         contentStyle: { backgroundColor: colors.background },
       }}>
-      {/* Retour de la connexion Google (toujours accessible) */}
-      <Stack.Screen name="auth" options={{ headerShown: false, animation: 'fade' }} />
-
       {/* Non connecté */}
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="connexion" options={{ headerShown: false }} />
@@ -60,6 +57,9 @@ function RootNavigator() {
         <Stack.Screen name="verification" options={{ title: 'Vérification', headerBackTitle: 'Retour' }} />
         <Stack.Screen name="soutenir" options={{ presentation: 'modal', title: 'Soutenir' }} />
       </Stack.Protected>
+
+      {/* Retour de la connexion Google (toujours accessible, placé en dernier pour ne jamais être l'écran par défaut) */}
+      <Stack.Screen name="auth" options={{ headerShown: false, animation: 'fade' }} />
     </Stack>
   );
 }

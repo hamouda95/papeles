@@ -23,6 +23,8 @@ function createRealClient(): SupabaseClient {
       persistSession: true,
       // Web : au retour de Google, la session est lue dans l'URL
       detectSessionInUrl: Platform.OS === 'web',
+      // PKCE : Google renvoie un « ?code=… » (conservé par Android, contrairement au « #access_token »)
+      flowType: 'pkce',
     },
   });
 

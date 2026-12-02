@@ -10,28 +10,49 @@ import { DEMO, supabase } from './supabase';
 
 WebBrowser.maybeCompleteAuthSession();
 
-// Lit access_token / refresh_token (dans le # ou le ?) de l'URL de retour
-function tokensFrom(url: string) {
+// Lit les paramètres de l'adresse de retour (après ? et #)
+function paramsFrom(url: string) {
   const out: Record<string, string> = {};
-  const part = url.includes('#') ? url.split('#')[1] : (url.split('?')[1] ?? '');
-  for (const pair of part.split('&')) {
-    const [k, v] = pair.split('=');
-    if (k) out[decodeURIComponent(k)] = decodeURIComponent(v ?? '');
-  }
+  const parts = [url.split('?')[1]?.split('#')[0] ?? '', url.split('#')[1] ?? ''];
+  for (const part of parts)
+    for (const pair of part.split('&')) {
+      const [k, v] = pair.split('=');
+      if (k) out[decodeURIComponent(k)] = decodeURIComponent((v ?? '').replace(/\+/g, ' '));
+    }
   return out;
 }
 
-// Termine la connexion à partir de l'adresse de retour papeles://auth#access_token=…
-// (utilisé aussi par l'écran /auth quand Android rouvre l'app par ce lien)
+let exchanging: Promise<string | null> | null = null;
+
+// Termine la connexion à partir de l'adresse de retour papeles://auth?code=…
+// (appelé par signInWithGoogle ET par l'écran /auth : un seul échange a lieu)
 export async function completeSessionFromUrl(url: string): Promise<string | null> {
-  const params = tokensFrom(url);
-  if (params.error_description) return params.error_description.replace(/\+/g, ' ');
-  if (!params.access_token || !params.refresh_token) return null;
-  const { error } = await supabase.auth.setSession({
-    access_token: params.access_token,
-    refresh_token: params.refresh_token,
-  });
-  return error ? error.message : null;
+  const params = paramsFrom(url);
+  if (params.error_description) return params.error_description;
+  return completeWithParams(params);
+}
+
+export async function completeWithParams(params: Record<string, string | undefined>): Promise<string | null> {
+  if (params.error_description) return params.error_description;
+  const { data: current } = await supabase.auth.getSession();
+  if (current.session) return null;
+  if (params.code) {
+    exchanging ??= supabase.auth
+      .exchangeCodeForSession(params.code)
+      .then(({ error }) => (error ? error.message : null))
+      .finally(() => setTimeout(() => (exchanging = null), 1000));
+    const message = await exchanging;
+    const { data: after } = await supabase.auth.getSession();
+    return after.session ? null : message;
+  }
+  if (params.access_token && params.refresh_token) {
+    const { error } = await supabase.auth.setSession({
+      access_token: params.access_token,
+      refresh_token: params.refresh_token,
+    });
+    return error ? error.message : null;
+  }
+  return null;
 }
 
 export async function signInWithGoogle(): Promise<string | null> {

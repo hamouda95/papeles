@@ -1,31 +1,33 @@
-// Retour de la connexion Google : Android rouvre l'app sur papeles://auth#access_token=…
-// On termine la connexion avec les jetons de l'adresse, puis on part vers l'accueil.
+// Retour de la connexion Google : Android rouvre l'app sur papeles://auth?code=…
+// On échange le code contre une session, puis on part vers l'accueil.
 import * as Linking from 'expo-linking';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 
 import { Button } from '@/components/ui';
 import { colors, space } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
-import { completeSessionFromUrl } from '@/lib/google';
+import { completeSessionFromUrl, completeWithParams } from '@/lib/google';
 
 export default function AuthCallback() {
+  const params = useLocalSearchParams<{ code?: string; error_description?: string }>();
   const url = Linking.useLinkingURL();
   const { session } = useAuth();
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (url) completeSessionFromUrl(url).then(setError);
-  }, [url]);
+    if (params.code || params.error_description) completeWithParams(params).then(setError);
+    else if (url) completeSessionFromUrl(url).then(setError);
+  }, [params.code, params.error_description, url]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Dès que la session existe (ou après 4 s), on quitte cet écran
+  // Connecté : direction l'accueil. Sinon, après 6 s, retour à l'écran de connexion.
   useEffect(() => {
     if (session) {
       router.replace('/');
       return;
     }
-    const t = setTimeout(() => router.replace('/'), 4000);
+    const t = setTimeout(() => router.replace('/connexion'), 6000);
     return () => clearTimeout(t);
   }, [session]);
 
@@ -34,7 +36,7 @@ export default function AuthCallback() {
       {error ? (
         <>
           <Text style={{ color: colors.danger, textAlign: 'center', fontSize: 16 }}>{error}</Text>
-          <Button title="Retour" onPress={() => router.replace('/')} />
+          <Button title="Retour" onPress={() => router.replace('/connexion')} />
         </>
       ) : (
         <>

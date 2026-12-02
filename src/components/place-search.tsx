@@ -45,7 +45,7 @@ export function PlaceSearch({ icon, placeholder, places, value, onChange, flagOf
       })
       .filter((x) => x.score >= 0)
       .sort((a, b) => b.score - a.score);
-    return scored.slice(0, q ? 7 : 8).map((x) => x.p);
+    return scored.slice(0, 3).map((x) => x.p); // 3 suggestions à la fois
   }, [places, text]);
 
   function pick(p: Place) {
@@ -72,7 +72,8 @@ export function PlaceSearch({ icon, placeholder, places, value, onChange, flagOf
   const shown = value ? (value.kind === 'country' ? `${value.name} (toutes les villes)` : value.name) : '';
 
   return (
-    <View>
+    // Le champ ouvert passe au premier plan : la liste flotte par-dessus le reste
+    <View style={{ zIndex: open ? 50 : 1, elevation: open ? 12 : 0 }}>
       <View style={[styles.field, open && styles.fieldFocused]}>
         <Text style={styles.icon}>{icon}</Text>
         <TextInput
@@ -145,7 +146,16 @@ const styles = StyleSheet.create({
   input: { flex: 1, fontSize: 16, fontWeight: '700', color: colors.text, paddingVertical: 12, outlineStyle: 'none' } as object,
   clear: { fontSize: 16, color: colors.textMuted, fontWeight: '700', paddingHorizontal: 4 },
   list: {
-    marginTop: 6,
+    position: 'absolute',
+    top: 56,
+    left: 0,
+    right: 0,
+    zIndex: 60,
+    elevation: 12,
+    shadowColor: '#0B3B38',
+    shadowOpacity: 0.18,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 10 },
     borderRadius: radius.lg,
     backgroundColor: colors.surface,
     borderWidth: 1,

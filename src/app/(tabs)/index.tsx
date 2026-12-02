@@ -241,6 +241,7 @@ export default function Rechercher() {
 const styles = StyleSheet.create({
   hero: { paddingHorizontal: space.lg, paddingBottom: space.xl + space.lg, gap: 2 },
   searchCard: {
+    zIndex: 20,
     backgroundColor: colors.surface,
     borderRadius: radius.xl,
     padding: space.md,
@@ -255,6 +256,7 @@ const styles = StyleSheet.create({
   hello: { color: 'rgba(255,255,255,0.88)', fontSize: 15, fontWeight: '600' },
   heroTitle: { color: '#fff', fontSize: 26, fontWeight: '800', letterSpacing: -0.5 },
   filters: {
+    zIndex: 10,
     backgroundColor: colors.background,
     paddingHorizontal: space.lg,
     paddingTop: space.md,

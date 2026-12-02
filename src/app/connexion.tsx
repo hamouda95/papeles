@@ -6,6 +6,7 @@ import { AppState, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text,
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { FlightAnimation } from '@/components/flight-animation';
 import { PressableScale } from '@/components/motion';
 import { Button, Card, ErrorText, Input, Label, Muted } from '@/components/ui';
 import { APP_NAME, SLOGAN } from '@/constants/brand';
@@ -149,15 +150,15 @@ export default function Connexion() {
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.background }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>
         <LinearGradient colors={gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + space.xl }]}>
-          <Animated.View entering={FadeInDown.duration(500)} style={styles.logo}>
-            <Text style={{ fontSize: 34 }}>✉️</Text>
-          </Animated.View>
           <Animated.Text entering={FadeInDown.delay(80).duration(500)} style={styles.appName}>
             {APP_NAME}
           </Animated.Text>
           <Animated.Text entering={FadeInDown.delay(160).duration(500)} style={styles.slogan}>
             {SLOGAN}
           </Animated.Text>
+          <Animated.View entering={FadeInDown.delay(200).duration(600)} style={{ marginTop: space.md }}>
+            <FlightAnimation />
+          </Animated.View>
           <View style={{ gap: space.sm, marginTop: space.lg, alignSelf: 'stretch' }}>
             {PROMISES.map((p, i) => (
               <Animated.View key={p.text} entering={FadeInDown.delay(240 + i * 70).duration(450)} style={styles.promise}>
@@ -263,6 +264,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.xl,
     paddingBottom: space.xxl + space.lg,
     alignItems: 'center',
+    overflow: 'hidden',
     gap: space.xs,
   },
   logo: {

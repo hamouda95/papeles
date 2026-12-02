@@ -547,3 +547,27 @@ if (has('anonymat_rdv')) {
   const after = (await as(B, `select counterpart_name from my_requests where id = '${rq}'`)).rows[0].counterpart_name;
   !/^[A-Z]\. [A-Z]\.$/.test(after) ? ok('rendez-vous confirmé : le prénom apparaît pour se retrouver') : fail(`toujours initiales : ${after}`);
 }
+if (has('moderation')) {
+  console.log('  — modération —');
+  await db.exec(`update trips set created_at = created_at - interval '2 days'; update requests set created_at = created_at - interval '2 days'; update messages set created_at = created_at - interval '5 minutes'`);
+  const t = (await as(A, `insert into trips (traveler_id, from_city, from_country, to_city, to_country, travel_date, mode, notes)
+                          values ('${A}','Nice','France','Sousse','Tunisie', current_date + 15, 'avion', 'Départ tôt, pas de BÂTARD svp') returning id, notes`)).rows[0];
+  t.notes === 'Départ tôt, pas de ••• svp' ? ok('note de trajet adoucie (accents et majuscules compris)') : fail(`note : ${t.notes}`);
+  await expectError('demande d’argent refusée', () =>
+    as(B, `insert into requests (trip_id, sender_id, description, pages) values ('${t.id}','${B}','Des espèces pour ma mère',1)`));
+  await expectError('demande de médicaments refusée', () =>
+    as(B, `insert into requests (trip_id, sender_id, description, pages) values ('${t.id}','${B}','Médicaments + ordonnance',1)`));
+  await as(B, `insert into requests (trip_id, sender_id, description, pages) values ('${t.id}','${B}','Acte de naissance et procuration',2)`);
+  ok('demande de papiers acceptée (Oran, Orly… ne sont pas confondus avec des objets)');
+  const rq = (await as(B, `select id from my_requests where trip_id = '${t.id}'`)).rows[0].id;
+  await as(A, `select respond_request('${rq}', true)`);
+  const m1 = (await as(B, `insert into messages (request_id, author_id, body) values ('${rq}','${B}','Espèce de zebi, 9a7ba ! On se voit à Orly ?') returning body`)).rows[0].body;
+  m1 === 'Espèce de •••, ••• ! On se voit à Orly ?' ? ok('message adouci (arabizi)') : fail(`message : ${m1}`);
+  const m2 = (await as(B, `insert into messages (request_id, author_id, body) values ('${rq}','${B}','يا كلب شرموطة مرحبا') returning body`)).rows[0].body;
+  !m2.includes('كلب') && !m2.includes('شرموطة') && m2.includes('مرحبا') ? ok('message adouci (arabe), le reste intact') : fail(`message : ${m2}`);
+  const m3 = (await as(B, `insert into messages (request_id, author_id, body) values ('${rq}','${B}','Conseil : contactez Zoubida ou Nicole à Constantine') returning body`)).rows[0].body;
+  m3 === 'Conseil : contactez Zoubida ou Nicole à Constantine' ? ok('pas de faux positif (Conseil, Constantine, Zoubida, Nicole)') : fail(`faux positif : ${m3}`);
+  await expectError('prénom grossier refusé', () => as(A, `update profiles set first_name = 'Connard' where id = '${A}'`));
+  await as(A, `update profiles set first_name = 'Nicolas' where id = '${A}'`);
+  ok('prénom normal accepté');
+}

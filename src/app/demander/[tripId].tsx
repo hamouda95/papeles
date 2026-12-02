@@ -6,6 +6,7 @@ import { TripCard } from '@/components/trip-card';
 import { Button, Card, ErrorText, Input, Label, Muted, Screen } from '@/components/ui';
 import { colors, space } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
+import { toast } from '@/lib/confirm';
 import { supabase } from '@/lib/supabase';
 import type { TripSearchRow } from '@/lib/types';
 
@@ -54,10 +55,15 @@ export default function Demander() {
     });
     setLoading(false);
     if (error) {
-      setError(error.code === '23505' ? 'Vous avez déjà fait une demande pour ce trajet.' : error.message);
+      setError(
+        error.code === '23505'
+          ? 'Vous avez déjà une demande en cours pour ce trajet : retrouvez-la dans Demandes › Envoyées.'
+          : error.message,
+      );
       return;
     }
-    router.dismissTo('/demandes');
+    toast(`Demande envoyée à ${trip?.traveler_initials ?? 'au voyageur'} ✓`);
+    router.dismissTo({ pathname: '/demandes', params: { tab: 'envoyee' } });
   }
 
   if (!trip && !error) return <ActivityIndicator style={{ marginTop: space.xxl }} color={colors.primary} />;
@@ -84,10 +90,14 @@ export default function Demander() {
       </View>
 
       <Card>
+        <Label>Comment ça se passe</Label>
+        <Muted>1. Le voyageur voit seulement vos initiales et accepte ou non.</Muted>
+        <Muted>2. S'il accepte, vous discutez et choisissez un lieu public pour vous retrouver.</Muted>
         <Muted>
-          Le voyageur verra uniquement vos initiales. S'il accepte, vous pourrez convenir ensemble de la remise. Vous
-          lui donnerez l'enveloppe ouverte pour qu'il puisse vérifier son contenu.
+          3. Vous lui donnez l'enveloppe ouverte : il photographie le contenu (photo visible par vous deux seulement,
+          supprimée dès l'arrivée confirmée).
         </Muted>
+        <Muted>4. À l'arrivée, vous confirmez la bonne réception.</Muted>
       </Card>
 
       <ErrorText message={error} />

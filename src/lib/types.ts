@@ -43,6 +43,7 @@ export type Message = {
   attachment_size: number | null;
   attachment_duration_ms: number | null;
   attachment_deleted_at: string | null;
+  photo_deleted_at?: string | null;
   is_system: boolean;
   created_at: string;
 };
@@ -65,6 +66,8 @@ export type MyRequestRow = {
   meeting_at: string | null;
   meeting_proposed_by_me: boolean | null;
   meeting_confirmed: boolean;
+  departure_time?: string | null; // HH:MM:SS
+  trip_status?: 'ouvert' | 'complet' | 'annule';
 };
 
 export type IdentityCheck = {

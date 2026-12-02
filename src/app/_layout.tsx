@@ -6,6 +6,7 @@ import { Platform, View } from 'react-native';
 
 import { colors } from '@/constants/theme';
 import { NotificationBanner } from '@/components/notification-banner';
+import { ConfirmHost } from '@/lib/confirm';
 import { AuthProvider, useAuth } from '@/lib/auth';
 // Une erreur dans un écran affiche un message avec « Réessayer » au lieu d'une page blanche
 export { ErrorBoundary } from 'expo-router';
@@ -89,6 +90,7 @@ export default function RootLayout() {
         <WebFrame>
           <RootNavigator />
           <NotificationBanner />
+          <ConfirmHost />
         </WebFrame>
       </NotificationsProvider>
     </AuthProvider>

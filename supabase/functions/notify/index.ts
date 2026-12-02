@@ -124,9 +124,25 @@ Deno.serve(async (req) => {
   if (!n.send_email || n.emailed_at) return Response.json({ push, email: 'skipped' });
   // Messages : si la notification est bien arrivée sur un téléphone, pas d'e-mail en plus.
   // Les étapes importantes (demande, rendez-vous, remise, livraison) gardent leur e-mail.
-  if (n.kind === 'message' && /^sent:[1-9]/.test(push)) return Response.json({ push, email: 'push_only' });
+  if (n.kind === 'message' && /^sent:[1-9]/.test(push)) {
+    // Arrivé sur le téléphone : pas d'e-mail, même si la fonction est rappelée ensuite
+    await admin.from('notifications').update({ send_email: false }).eq('id', n.id);
+    return Response.json({ push, email: 'push_only' });
+  }
   const { data: prefs } = await admin.from('profiles').select('email_notifications').eq('id', n.user_id).maybeSingle();
   if (prefs && prefs.email_notifications === false) return Response.json({ push, email: 'off' });
+
+  // Quotas : Gmail accepte ~500 e-mails / 24 h. Au-delà de 300 au total ou de 20 pour
+  // une même personne, on n'envoie plus d'e-mail (la notification dans l'app reste).
+  const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+  const [{ count: total }, { count: mine }] = await Promise.all([
+    admin.from('notifications').select('id', { count: 'exact', head: true }).gte('emailed_at', since),
+    admin.from('notifications').select('id', { count: 'exact', head: true }).gte('emailed_at', since).eq('user_id', n.user_id),
+  ]);
+  if ((total ?? 0) >= 300 || (mine ?? 0) >= 20) {
+    console.error('Quota e-mail atteint', { total, mine });
+    return Response.json({ push, email: 'quota' });
+  }
 
   if (!GMAIL_APP_PASSWORD) {
     console.error('GMAIL_APP_PASSWORD manquant : e-mail non envoyé');

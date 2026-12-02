@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Text, View } from 'react-native';
+import { Linking, Text, View } from 'react-native';
 
 import { NotificationSettings } from '@/components/notification-settings';
 import { Badge, Button, Card, Label, Muted, Screen, Title } from '@/components/ui';
@@ -55,6 +55,22 @@ export default function Profil() {
         <Muted>• Documents papier uniquement, enveloppe ouverte.</Muted>
         <Muted>• Aucune contrepartie pour le voyageur.</Muted>
         <Muted>• En cas de doute sur le contenu : refusez.</Muted>
+      </Card>
+
+      <Card>
+        <Label>Un problème ?</Label>
+        <Muted>Un voyageur ne vient pas, un document perdu, un comportement gênant : écrivez-nous, nous répondons vite.</Muted>
+        <Button
+          title="✉️ Contacter l'équipe"
+          variant="secondary"
+          onPress={() =>
+            Linking.openURL(
+              `mailto:contact.papeles@gmail.com?subject=${encodeURIComponent('Aide Papeles')}&body=${encodeURIComponent(
+                `Mon e-mail de compte : ${session?.user.email ?? ''}\n\n`,
+              )}`,
+            )
+          }
+        />
       </Card>
 
       <Button title="Se déconnecter" variant="secondary" onPress={signOut} />

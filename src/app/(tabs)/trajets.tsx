@@ -40,7 +40,7 @@ export default function MesTrajets() {
   function cancelTrip(trip: Trip) {
     confirmAction(
       'Annuler ce trajet ?',
-      `${trip.from_city} → ${trip.to_city}`,
+      `${trip.from_city} → ${trip.to_city}. Les personnes qui vous ont fait une demande seront prévenues et leur demande sera annulée.`,
       async () => {
         const { error } = await supabase.from('trips').update({ status: 'annule' }).eq('id', trip.id);
         if (error) setError(error.message);

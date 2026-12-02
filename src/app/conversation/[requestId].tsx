@@ -9,7 +9,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, LinearTransition } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -66,7 +66,13 @@ export default function Conversation() {
   const [expanded, setExpanded] = useState<boolean | null>(null);
   const [messagesLoaded, setMessagesLoaded] = useState(false);
   useEffect(() => {
-    if (expanded === null && req && messagesLoaded) setExpanded(messages.length === 0);
+    if (expanded === null && req && messagesLoaded) {
+      // Déplié d'office quand une action m'attend
+      const actionForMe =
+        (req.status === 'acceptee' && !!req.meeting_place && !req.meeting_confirmed && !req.meeting_proposed_by_me) ||
+        (req.status === 'remise' && req.direction === 'envoyee');
+      setExpanded(messages.length === 0 || actionForMe);
+    }
   }, [expanded, req, messagesLoaded, messages.length]);
   const hasMyPhoto = messages.some((m) => m.author_id === myId && m.photo_path);
 
@@ -259,25 +265,40 @@ export default function Conversation() {
   }, [recorderState.durationMillis, recorderState.isRecording]);
 
   function confirm(title: string, message: string, rpc: 'mark_handed_over' | 'mark_delivered') {
-    confirmAction(title, message, async () => {
-      const { error } = await supabase.rpc(rpc, { p_request_id: requestId });
-      if (error) setError(error.message);
-      else loadRequest();
-    });
+    confirmAction(
+      title,
+      message,
+      async () => {
+        const { error } = await supabase.rpc(rpc, { p_request_id: requestId });
+        if (error) setError(error.message);
+        else loadRequest();
+      },
+      rpc === 'mark_handed_over' ? 'Oui, j’ai le document' : 'Oui, il est arrivé',
+      { tone: 'primary' },
+    );
   }
 
   const canWrite = req && ['acceptee', 'remise'].includes(req.status);
   const meetingLabel = req?.meeting_place
     ? `📍 ${req.meeting_place}${req.meeting_at ? ` · ${formatMeeting(req.meeting_at)}` : ''}`
     : '📍 Rendez-vous à fixer';
-  const meetingTone = req?.meeting_confirmed ? 'success' : 'warning';
-  const meetingState = req?.meeting_place
-    ? req.meeting_confirmed
-      ? 'Confirmé'
-      : req.meeting_proposed_by_me
-        ? 'En attente'
-        : 'À confirmer'
-    : 'À fixer';
+  const ended = req && ['annulee', 'refusee', 'remise', 'livree'].includes(req.status);
+  const statusBadge: Record<string, { label: string; tone: 'success' | 'warning' | 'danger' | 'neutral' }> = {
+    annulee: { label: req?.trip_status === 'annule' ? 'Trajet annulé' : 'Annulée', tone: 'danger' },
+    refusee: { label: 'Refusée', tone: 'danger' },
+    remise: { label: 'En route', tone: 'neutral' },
+    livree: { label: 'Livré ✓', tone: 'success' },
+  };
+  const meetingTone = ended ? statusBadge[req!.status].tone : req?.meeting_confirmed ? 'success' : 'warning';
+  const meetingState = ended
+    ? statusBadge[req!.status].label
+    : req?.meeting_place
+      ? req.meeting_confirmed
+        ? 'Confirmé'
+        : req.meeting_proposed_by_me
+          ? 'En attente'
+          : 'À confirmer'
+      : 'À fixer';
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={['bottom', 'left', 'right']}>
@@ -316,6 +337,7 @@ export default function Conversation() {
                       {req.description} · {req.pages} page{req.pages > 1 ? 's' : ''}
                     </Muted>
                     <MeetingCard req={req} onChange={loadRequest} />
+                    <ProblemLink requestId={requestId} />
                     <StatusAction
                       req={req}
                       isTraveler={isTraveler}
@@ -347,7 +369,11 @@ export default function Conversation() {
           onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
           ListEmptyComponent={
             <Muted style={{ textAlign: 'center', marginTop: space.xl }}>
-              Fixez le rendez-vous dans l'encadré ci-dessus, dans un lieu public. Ne partagez pas votre adresse personnelle.
+              {req?.status === 'annulee'
+                ? req.trip_status === 'annule'
+                  ? 'Le voyageur a annulé son trajet. Cherchez un autre voyageur dans Rechercher.'
+                  : 'Cette demande a été annulée.'
+                : "Fixez le rendez-vous dans l'encadré ci-dessus, dans un lieu public. Ne partagez pas votre adresse personnelle."}
             </Muted>
           }
           renderItem={({ item }) => (
@@ -406,10 +432,33 @@ export default function Conversation() {
             )}
           </View>
         ) : (
-          <Muted style={{ textAlign: 'center', padding: space.md }}>Cette conversation est terminée.</Muted>
+          <View style={{ padding: space.md, gap: 4 }}>
+            <Muted style={{ textAlign: 'center' }}>
+              {req?.status === 'livree'
+                ? 'Document arrivé : la conversation est terminée. Les photos et fichiers ont été supprimés.'
+                : req?.status === 'annulee'
+                  ? 'Demande annulée : la conversation est fermée.'
+                  : 'Cette conversation est terminée.'}
+            </Muted>
+            <ProblemLink requestId={requestId} />
+          </View>
         )}
       </KeyboardAvoidingView>
     </SafeAreaView>
+  );
+}
+
+// « Un problème ? » : e-mail pré-rempli à l'équipe avec la référence de la demande
+function ProblemLink({ requestId }: { requestId: string }) {
+  const subject = encodeURIComponent('Un problème avec ma demande Papeles');
+  const body = encodeURIComponent(`Référence : ${requestId}\n\nDécrivez ce qui se passe :\n`);
+  return (
+    <Text
+      accessibilityRole="link"
+      onPress={() => Linking.openURL(`mailto:contact.papeles@gmail.com?subject=${subject}&body=${body}`)}
+      style={{ color: colors.textMuted, textAlign: 'center', textDecorationLine: 'underline', paddingVertical: space.xs }}>
+      Un problème ? Écrivez-nous
+    </Text>
   );
 }
 
@@ -468,6 +517,11 @@ function Bubble({ message, mine }: { message: Message; mine: boolean }) {
         gap: space.xs,
       }}>
       {message.photo_path ? <MessagePhoto path={message.photo_path} /> : null}
+      {!message.photo_path && message.photo_deleted_at ? (
+        <Text style={{ color: mine ? '#D7ECE9' : colors.textMuted, fontStyle: 'italic', paddingHorizontal: space.xs }}>
+          📷 Photo supprimée après la livraison
+        </Text>
+      ) : null}
       {message.attachment_type && message.attachment_deleted_at ? <DeletedAttachment message={message} mine={mine} /> : null}
       {message.attachment_type === 'pdf' && !message.attachment_deleted_at ? <PdfBubble message={message} mine={mine} /> : null}
       {message.attachment_type === 'audio' && !message.attachment_deleted_at ? <AudioBubble message={message} mine={mine} /> : null}

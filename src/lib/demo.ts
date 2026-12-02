@@ -89,6 +89,8 @@ function myRequests(): Row[] {
       meeting_at: r.meeting_at ?? null,
       meeting_proposed_by_me: r.meeting_proposed_by ? r.meeting_proposed_by === ME : null,
       meeting_confirmed: !!r.meeting_confirmed,
+      departure_time: t.departure_time ?? null,
+      trip_status: t.status,
     }];
   });
 }
@@ -187,7 +189,14 @@ class Query implements PromiseLike<Result> {
     if (this.op === 'update') {
       const target = db[this.table];
       const mine = source(this.table).map((r) => r.id);
-      for (const r of target.filter((x) => mine.includes(x.id) && this.filters.every((f) => f(x)))) Object.assign(r, this.payload);
+      for (const r of target.filter((x) => mine.includes(x.id) && this.filters.every((f) => f(x)))) {
+        Object.assign(r, this.payload);
+        if (this.table === 'trips' && this.payload.status === 'annule') {
+          for (const q of db.requests.filter((q) => q.trip_id === r.id && ['en_attente', 'acceptee'].includes(q.status))) {
+            q.status = 'annulee';
+          }
+        }
+      }
       return { data: null, error: null };
     }
     let rows = source(this.table).filter((r) => this.filters.every((f) => f(r)));

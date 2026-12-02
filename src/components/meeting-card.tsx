@@ -7,7 +7,11 @@ import { formatDate, MEETING_SPOTS, toIsoDate } from '@/lib/places';
 import { supabase } from '@/lib/supabase';
 import type { MyRequestRow } from '@/lib/types';
 
-const HOURS = Array.from({ length: 14 }, (_, i) => i + 8); // 8 h → 21 h
+// Créneaux toutes les 30 min, de 6 h à 23 h 30
+const SLOTS = Array.from({ length: 36 }, (_, i) => {
+  const h = 6 + Math.floor(i / 2);
+  return { h, m: i % 2 ? 30 : 0, label: `${h}h${i % 2 ? '30' : ''}` };
+});
 
 export function formatMeeting(at: string) {
   const d = new Date(at);
@@ -16,11 +20,11 @@ export function formatMeeting(at: string) {
     .replace(':', 'h')}`;
 }
 
-// Jours possibles : d'aujourd'hui jusqu'au jour du départ (14 jours max)
+// Jours possibles : d'aujourd'hui jusqu'au jour du départ
 function candidateDays(travelDate: string) {
   const days: string[] = [];
   const d = new Date();
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 120; i++) {
     const iso = toIsoDate(d);
     if (iso > travelDate) break;
     days.push(iso);
@@ -35,7 +39,29 @@ export function MeetingCard({ req, onChange }: { req: MyRequestRow; onChange: ()
   const [custom, setCustom] = useState('');
   const days = candidateDays(req.travel_date);
   const [day, setDay] = useState<string | null>(days.at(-1) === req.travel_date && days.length > 1 ? days.at(-2)! : days[0] ?? null);
-  const [hour, setHour] = useState<number | null>(18);
+  const [slot, setSlot] = useState<{ h: number; m: number } | null>({ h: 18, m: 0 });
+
+  // Dernier créneau possible : départ moins 2 h (sans heure connue : jusqu'à 23 h 30 la veille ou le jour même)
+  const limit = (() => {
+    if (!req.departure_time) return null;
+    const [h, m] = req.departure_time.split(':').map(Number);
+    return h * 60 + m - 120;
+  })();
+  const slotsFor = (d: string | null) =>
+    SLOTS.filter((s) => {
+      if (d === req.travel_date && limit !== null && s.h * 60 + s.m > limit) return false;
+      if (d === toIsoDate(new Date())) {
+        const now = new Date();
+        return s.h * 60 + s.m > now.getHours() * 60 + now.getMinutes();
+      }
+      return true;
+    });
+  const slots = slotsFor(day);
+  const chosenAt = (() => {
+    if (!day || !slot) return null;
+    const [y, m, d] = day.split('-').map(Number);
+    return new Date(y, m - 1, d, slot.h, slot.m, 0);
+  })();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -45,12 +71,11 @@ export function MeetingCard({ req, onChange }: { req: MyRequestRow; onChange: ()
 
   async function propose() {
     setError(null);
-    if (!place || place.length < 3 || !day || hour === null) {
+    if (!place || place.length < 3 || !chosenAt || !slot || !slots.some((s) => s.h === slot.h && s.m === slot.m)) {
       setError('Choisissez un lieu, un jour et une heure.');
       return;
     }
-    const [y, m, d] = day.split('-').map(Number);
-    const at = new Date(y, m - 1, d, hour, 0, 0);
+    const at = chosenAt;
     if (at.getTime() < Date.now()) {
       setError('Cette heure est déjà passée.');
       return;
@@ -71,10 +96,17 @@ export function MeetingCard({ req, onChange }: { req: MyRequestRow; onChange: ()
 
   async function confirm() {
     setBusy(true);
-    const { error } = await supabase.rpc('confirm_meeting', { p_request_id: req.id });
+    // On confirme exactement la proposition affichée (si elle vient de changer, le serveur refuse)
+    const { error } = await supabase.rpc('confirm_meeting', {
+      p_request_id: req.id,
+      p_expected_at: req.meeting_at,
+      p_expected_place: req.meeting_place,
+    });
     setBusy(false);
-    if (error) setError(error.message);
-    else onChange();
+    if (error) {
+      setError(error.message);
+      onChange();
+    } else onChange();
   }
 
   // Rendez-vous déjà fixé ou proposé
@@ -146,11 +178,31 @@ export function MeetingCard({ req, onChange }: { req: MyRequestRow; onChange: ()
       )}
 
       <Label>À quelle heure ?</Label>
-      <ChipRow>
-        {HOURS.map((h) => (
-          <Chip key={h} label={`${h}h`} selected={hour === h} onPress={() => setHour(h)} />
-        ))}
-      </ChipRow>
+      {day === req.travel_date && req.departure_time ? (
+        <Muted>Au plus tard 2 h avant le départ ({req.departure_time.slice(0, 5).replace(':', 'h')}).</Muted>
+      ) : null}
+      {slots.length === 0 ? (
+        <Muted>Plus de créneau possible ce jour-là : choisissez un autre jour.</Muted>
+      ) : (
+        <ChipRow>
+          {slots.map((s) => (
+            <Chip
+              key={s.label}
+              label={s.label}
+              selected={slot?.h === s.h && slot?.m === s.m}
+              onPress={() => setSlot({ h: s.h, m: s.m })}
+            />
+          ))}
+        </ChipRow>
+      )}
+
+      {place && chosenAt && slot && slots.some((s) => s.h === slot.h && s.m === slot.m) ? (
+        <View style={{ padding: space.sm, borderRadius: radius.sm, backgroundColor: colors.primarySoft }}>
+          <Text style={{ color: colors.text, fontWeight: '700' }}>
+            Votre proposition : {place}, {formatMeeting(chosenAt.toISOString())}
+          </Text>
+        </View>
+      ) : null}
 
       <ErrorText message={error} />
       <View style={{ flexDirection: 'row', gap: space.sm }}>

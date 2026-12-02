@@ -33,6 +33,9 @@ for (const file of process.argv.slice(2)) {
   ok('migration appliquée : ' + file.split('/').pop());
 }
 
+// Active un bloc de tests seulement si la migration correspondante est chargée
+const has = (name) => process.argv.slice(2).some((f) => f.includes(name));
+
 const A = '11111111-1111-1111-1111-111111111111'; // voyageuse
 const B = '22222222-2222-2222-2222-222222222222'; // expéditeur
 const C = '33333333-3333-3333-3333-333333333333'; // tiers
@@ -114,7 +117,7 @@ await expectError('un visiteur non connecté ne voit rien', async () => {
 });
 
 // ---------------- Messagerie, photo de remise, statuts ----------------
-if (process.argv.length > 3) {
+if (has('_messages')) {
   console.log('  — messagerie —');
   await as(A, `insert into trips (traveler_id, from_city, from_country, to_city, to_country, travel_date, mode)
                values ('${A}','Marseille','France','Tunis','Tunisie', current_date + 10, 'ferry')`);
@@ -164,7 +167,7 @@ if (process.argv.length > 3) {
 }
 
 // ---------------- Vérification d'identité + rendez-vous ----------------
-if (process.argv.length > 4) {  // identité + rendez-vous (+ durcissement)
+if (has('identite_rdv')) {
   console.log('  — identité —');
   await expectError('impossible d’envoyer une demande déjà validée', () =>
     as(B, `insert into identity_checks (user_id, id_photo_path, selfie_path, status) values ('${B}','${B}/id.jpg','${B}/s.jpg','validee')`));
@@ -224,7 +227,7 @@ if (process.argv.length > 4) {  // identité + rendez-vous (+ durcissement)
 }
 
 // ---------------- Heure de départ ----------------
-if (process.argv.length > 6) {
+if (has('heure_depart')) {
   console.log('  — heure de départ —');
   await as(A, `insert into trips (traveler_id, from_city, from_country, to_city, to_country, travel_date, mode, departure_time)
                values ('${A}','Nice','France','Djerba','Tunisie', current_date + 4, 'avion', '14:30')`);
@@ -236,7 +239,7 @@ if (process.argv.length > 6) {
 }
 
 // ---------------- Notifications ----------------
-if (process.argv.length > 7) {
+if (has('_notifications')) {
   console.log('  — notifications —');
   const kindsA = (await as(A, `select kind from notifications order by created_at`)).rows.map((r) => r.kind);
   const kindsB = (await as(B, `select kind from notifications order by created_at`)).rows.map((r) => r.kind);
@@ -267,7 +270,7 @@ if (process.argv.length > 7) {
 }
 
 // ---------------- Pièces jointes (vocal, PDF) ----------------
-if (process.argv.length > 9) {
+if (has('pieces_jointes')) {
   console.log('  — pièces jointes —');
   const reqP = (await as(B, `select id from my_requests where from_city = 'Lyon'`)).rows[0].id;
   await as(B, `insert into storage.objects (bucket_id, name) values ('pieces-jointes', '${reqP}/scan.pdf')`);
@@ -294,7 +297,7 @@ if (process.argv.length > 9) {
 }
 
 // ---------------- Avis, blocage, signalement, alertes ----------------
-if (process.argv.length > 10) {
+if (has('confiance_alertes')) {
   console.log('  — avis —');
   // req2 (Marseille → Tunis) a été livrée plus haut : B = expéditeur, A = voyageuse
   const delivered = (await as(B, `select id from my_requests where to_city = 'Tunis'`)).rows[0].id;
@@ -361,13 +364,13 @@ if (process.argv.length > 10) {
   (await as(C, `select * from trip_search where traveler_initials = 'A. B.'`)).rows.length > 0
     ? ok('débloquer rend les trajets visibles à nouveau') : fail('déblocage');
 }
-if (process.argv.length > 10) {
+if (has('confiance_alertes')) {
   for (const city of ['Oran', 'Alger', 'Tunis', 'Rabat', 'Fès', 'Oujda', 'Agadir', 'Nador']) {
     await as(C, `insert into trip_alerts (to_city) values ('${city}')`);
   }
   await expectError('10 alertes maximum par personne', () => as(C, `insert into trip_alerts (to_city) values ('Sfax')`));
 }
-if (process.argv.length > 11) {
+if (has('_push')) {
   console.log('  — notifications push —');
   const tok = 'ExponentPushToken[abcDEF123_-]';
   await as(A, `select register_push_token('${tok}', 'android')`);
@@ -387,4 +390,135 @@ if (process.argv.length > 11) {
   await as(A, `update profiles set email_notifications = true where id = '${B}'`);
   (await db.query(`select email_notifications from profiles where id = '${B}'`)).rows[0].email_notifications === false
     ? ok('impossible de changer la préférence de quelqu’un d’autre') : fail('préférence modifiée par A');
+}
+if (has('ecritures_sures')) {
+  console.log('  — écritures sûres —');
+  const tA = (await as(A, `insert into trips (traveler_id, from_city, from_country, to_city, to_country, travel_date, mode, departure_time, capacity_pages)
+                           values ('${A}','Nice','France','Tunis','Tunisie', current_date + 6, 'avion', '10:00', 3) returning id`)).rows[0].id;
+  await expectError('rendez-vous « confirmé » impossible à la création', () =>
+    as(B, `insert into requests (trip_id, sender_id, description, pages, meeting_place, meeting_confirmed)
+           values ('${tA}','${B}','Acte de mariage',1,'Chez moi', true)`));
+  await expectError('date de création forgée refusée', () =>
+    as(B, `insert into requests (trip_id, sender_id, description, pages, created_at)
+           values ('${tA}','${B}','Acte de mariage',1, now() - interval '1 year')`));
+  await expectError('plus de pages que la capacité du trajet refusé', () =>
+    as(B, `insert into requests (trip_id, sender_id, description, pages) values ('${tA}','${B}','Dossier',5)`));
+  await as(B, `insert into requests (trip_id, sender_id, description, pages) values ('${tA}','${B}','Acte de mariage',1)`);
+  const rq = (await as(B, `select id from my_requests where to_city = 'Tunis' and from_city = 'Nice'`)).rows[0].id;
+  await expectError('une seule demande active par trajet', () =>
+    as(B, `insert into requests (trip_id, sender_id, description, pages) values ('${tA}','${B}','Autre acte',1)`));
+  await as(B, `select cancel_request('${rq}')`);
+  await as(B, `insert into requests (trip_id, sender_id, description, pages) values ('${tA}','${B}','Acte de mariage',1)`);
+  ok('on peut redemander après une annulation');
+  const rq2 = (await as(B, `select id from my_requests where from_city = 'Nice' and status = 'en_attente'`)).rows[0].id;
+  await as(A, `select respond_request('${rq2}', true)`);
+
+  // Messages : colonnes forgées refusées
+  await expectError('message antidaté refusé', () =>
+    as(B, `insert into messages (request_id, author_id, body, created_at) values ('${rq2}','${B}','Salut', now() - interval '2 days')`));
+
+  // Rendez-vous
+  await expectError('rendez-vous après le départ refusé', () =>
+    as(B, `select propose_meeting('${rq2}', 'Aéroport de Nice', ((current_date + 6) + time '09:00') at time zone 'Europe/Paris')`));
+  const at1 = `((current_date + 5) + time '18:00') at time zone 'Europe/Paris'`;
+  await as(B, `select propose_meeting('${rq2}', 'Gare de Nice', ${at1})`);
+  const seenAt = (await as(A, `select meeting_at from my_requests where id = '${rq2}'`)).rows[0].meeting_at;
+  await as(B, `select propose_meeting('${rq2}', 'Gare de Nice', ((current_date + 5) + time '19:00') at time zone 'Europe/Paris')`);
+  await expectError('confirmer une proposition qui a changé entre-temps est refusé', () =>
+    as(A, `select confirm_meeting('${rq2}', $1::timestamptz, 'Gare de Nice')`, [seenAt]));
+  const seenAt2 = (await as(A, `select meeting_at from my_requests where id = '${rq2}'`)).rows[0].meeting_at;
+  await as(A, `select confirm_meeting('${rq2}', $1::timestamptz, 'Gare de Nice')`, [seenAt2]);
+  ok('confirmation de la proposition affichée');
+  for (let i = 0; i < 3; i++) await as(B, `select propose_meeting('${rq2}', 'Gare de Nice', ${at1})`);
+  await expectError('plus de 5 propositions par heure refusées', () =>
+    as(B, `select propose_meeting('${rq2}', 'Gare de Nice', ${at1})`));
+
+  // Remise : il faut une vraie photo dans le stockage
+  await as(A, `insert into messages (request_id, author_id, photo_path) values ('${rq2}','${A}','${rq2}/fausse.jpg')`);
+  await expectError('remise refusée si la photo n’existe pas dans le stockage', () => as(A, `select mark_handed_over('${rq2}')`));
+  await as(A, `insert into storage.objects (bucket_id, name) values ('remises', '${rq2}/vraie.jpg')`);
+  await as(A, `insert into messages (request_id, author_id, photo_path) values ('${rq2}','${A}','${rq2}/vraie.jpg')`);
+  await as(A, `select mark_handed_over('${rq2}')`);
+  ok('remise acceptée avec une vraie photo');
+
+  // Trajets
+  await expectError('impossible de supprimer un trajet', () => as(A, `delete from trips where id = '${tA}'`));
+  await expectError('impossible de changer la date d’un trajet', () =>
+    as(A, `update trips set travel_date = current_date + 9 where id = '${tA}'`));
+  await expectError('annulation refusée avec un document en main', () =>
+    as(A, `update trips set status = 'annule' where id = '${tA}'`));
+
+  // (les trajets créés plus haut datent « d'hier » pour ne pas atteindre la limite de 5 par jour)
+  await db.exec(`update trips set created_at = created_at - interval '2 days'`);
+  const tA2 = (await as(A, `insert into trips (traveler_id, from_city, from_country, to_city, to_country, travel_date, mode)
+                            values ('${A}','Nice','France','Sfax','Tunisie', current_date + 8, 'ferry') returning id`)).rows[0].id;
+  await as(B, `insert into requests (trip_id, sender_id, description, pages) values ('${tA2}','${B}','Diplôme',1)`);
+  await as(A, `update trips set status = 'annule' where id = '${tA2}'`);
+  const st = (await as(B, `select status from my_requests where to_city = 'Sfax'`)).rows[0].status;
+  const nt = (await as(B, `select kind from notifications where kind = 'trajet_annule'`)).rows.length;
+  st === 'annulee' && nt === 1 ? ok('trajet annulé : demande annulée et expéditeur prévenu') : fail(`annulation trajet ${st} ${nt}`);
+  await expectError('un trajet annulé ne peut pas être rouvert', () => as(A, `update trips set status = 'ouvert' where id = '${tA2}'`));
+
+  // Badge vérifié
+  await db.exec(`update profiles set verified = true where id = '${A}'`);
+  await as(A, `update profiles set last_name = 'Autre' where id = '${A}'`);
+  (await db.query(`select verified from profiles where id = '${A}'`)).rows[0].verified === false
+    ? ok('changer de nom retire le badge vérifié') : fail('badge conservé');
+  await expectError('nom de plus de 50 caractères refusé', () =>
+    as(A, `update profiles set first_name = repeat('a', 51) where id = '${A}'`));
+}
+if (has('anti_abus_purge')) {
+  console.log('  — anti-abus et purge —');
+  await db.exec(`update trips set created_at = created_at - interval '2 days'`);
+  for (let i = 0; i < 5; i++) {
+    await as(A, `insert into trips (traveler_id, from_city, from_country, to_city, to_country, travel_date, mode)
+                 values ('${A}','Paris','France','Oujda','Maroc', current_date + ${10 + i}, 'avion')`);
+  }
+  await expectError('6e trajet de la journée refusé', () =>
+    as(A, `insert into trips (traveler_id, from_city, from_country, to_city, to_country, travel_date, mode)
+           values ('${A}','Paris','France','Oujda','Maroc', current_date + 20, 'avion')`));
+
+  const trips = (await as(A, `select id from trips where to_city = 'Oujda' order by travel_date`)).rows.map((r) => r.id);
+  await db.exec(`update requests set created_at = created_at - interval '2 days'`);
+  for (const t of trips) await as(B, `insert into requests (trip_id, sender_id, description, pages) values ('${t}','${B}','Acte',1)`);
+  const more = [];
+  await db.exec(`update trips set created_at = created_at - interval '2 days'`);
+  for (let i = 0; i < 6; i++) {
+    more.push((await as(A, `insert into trips (traveler_id, from_city, from_country, to_city, to_country, travel_date, mode)
+                            values ('${A}','Lille','France','Nador','Maroc', current_date + ${30 + i}, 'avion') returning id`)).rows[0]?.id);
+    if (i === 4) await db.exec(`update trips set created_at = created_at - interval '2 days'`);
+  }
+  for (let i = 0; i < 5; i++) await as(B, `insert into requests (trip_id, sender_id, description, pages) values ('${more[i]}','${B}','Acte',1)`);
+  await expectError('11e demande de la journée refusée', () =>
+    as(B, `insert into requests (trip_id, sender_id, description, pages) values ('${more[5]}','${B}','Acte',1)`));
+
+  // Conversation : 30 messages par minute, et un seul e-mail toutes les 30 min même si les messages sont lus
+  const rq = (await as(B, `select id from my_requests where to_city = 'Oujda' order by created_at limit 1`)).rows[0].id;
+  await as(A, `select respond_request('${rq}', true)`);
+  await as(B, `insert into messages (request_id, author_id, body) values ('${rq}','${B}','Bonjour')`);
+  await as(A, `update notifications set read_at = now() where request_id = '${rq}'`);
+  await as(B, `insert into messages (request_id, author_id, body) values ('${rq}','${B}','Vous êtes là ?')`);
+  const mails = (await db.query(`select count(*)::int c from notifications where request_id = '${rq}' and kind = 'message' and send_email`)).rows[0].c;
+  mails === 1 ? ok('un seul e-mail pour une conversation en direct (même lue)') : fail(`e-mails de chat : ${mails}`);
+  await db.exec(`update messages set created_at = created_at - interval '2 minutes'`);
+  for (let i = 0; i < 30; i++) await as(B, `insert into messages (request_id, author_id, body) values ('${rq}','${B}','m${i}')`);
+  await expectError('31e message de la minute refusé', () =>
+    as(B, `insert into messages (request_id, author_id, body) values ('${rq}','${B}','encore')`));
+  await db.exec(`update messages set created_at = created_at - interval '2 minutes'`);
+
+  // Rendez-vous : un seul e-mail toutes les 30 min
+  const at = `((current_date + 9) + time '18:00') at time zone 'Europe/Paris'`;
+  await as(B, `select propose_meeting('${rq}', 'Gare du Nord', ${at})`);
+  await as(B, `select propose_meeting('${rq}', 'Gare de Lyon', ${at})`);
+  const rdvMails = (await db.query(`select count(*)::int c from notifications where request_id = '${rq}' and kind = 'rdv_propose' and send_email`)).rows[0].c;
+  rdvMails === 1 ? ok('un seul e-mail pour plusieurs propositions de rendez-vous') : fail(`e-mails rdv : ${rdvMails}`);
+
+  // Après annulation : plus aucun message ni fichier
+  await as(B, `select cancel_request('${rq}')`);
+  await expectError('message refusé après l’annulation', () =>
+    as(B, `insert into messages (request_id, author_id, body) values ('${rq}','${B}','Allô ?')`));
+  await expectError('dépôt de photo refusé après l’annulation', () =>
+    as(A, `insert into storage.objects (bucket_id, name) values ('remises', '${rq}/tard.jpg')`));
+  (await as(B, `select count(*)::int c from messages where request_id = '${rq}'`)).rows[0].c > 0
+    ? ok('l’historique reste lisible après l’annulation') : fail('historique perdu');
 }

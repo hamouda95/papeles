@@ -1,10 +1,10 @@
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 
 import { Badge, Button, Card, Chip, ChipRow, Empty, ErrorText, Muted, Screen, Title } from '@/components/ui';
 import { colors, space } from '@/constants/theme';
-import { confirmAction } from '@/lib/confirm';
+import { confirmAction, toast } from '@/lib/confirm';
 import { useNotifications } from '@/lib/notifications';
 import { formatDate, modeEmoji } from '@/lib/places';
 import { supabase } from '@/lib/supabase';
@@ -20,7 +20,12 @@ const STATUS: Record<RequestStatus, { label: string; tone: 'neutral' | 'success'
 };
 
 export default function Demandes() {
-  const [tab, setTab] = useState<'recue' | 'envoyee'>('recue');
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const [tab, setTab] = useState<'recue' | 'envoyee'>(params.tab === 'envoyee' ? 'envoyee' : 'recue');
+  // Après l'envoi d'une demande, on arrive directement sur « Envoyées »
+  useEffect(() => {
+    if (params.tab === 'envoyee' || params.tab === 'recue') setTab(params.tab);
+  }, [params.tab]);
   const [rows, setRows] = useState<MyRequestRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -43,24 +48,39 @@ export default function Demandes() {
     }, [load, markAllRead, version]),
   );
 
-  async function respond(id: string, accept: boolean) {
-    setBusyId(id);
-    const { error } = await supabase.rpc('respond_request', { p_request_id: id, p_accept: accept });
-    setBusyId(null);
-    if (error) setError(error.message);
-    else load();
+  function respond(r: MyRequestRow, accept: boolean) {
+    confirmAction(
+      accept ? `Accepter la demande de ${r.counterpart_name} ?` : `Refuser la demande de ${r.counterpart_name} ?`,
+      accept
+        ? `${r.description} · ${r.pages} page${r.pages > 1 ? 's' : ''}. Vous pourrez ensuite discuter et fixer un lieu de rendez-vous public.`
+        : 'La personne sera prévenue que vous ne pouvez pas prendre son document.',
+      async () => {
+        setBusyId(r.id);
+        const { error } = await supabase.rpc('respond_request', { p_request_id: r.id, p_accept: accept });
+        setBusyId(null);
+        if (error) setError(error.message);
+        else {
+          if (accept) toast('Demande acceptée ✓ La conversation est ouverte.');
+          load();
+        }
+      },
+      accept ? 'Oui, accepter' : 'Oui, refuser',
+      { tone: accept ? 'primary' : 'danger' },
+    );
   }
 
-  function cancel(id: string) {
+  function cancel(r: MyRequestRow) {
     confirmAction(
       'Annuler cette demande ?',
-      undefined,
+      r.status === 'acceptee'
+        ? `${r.counterpart_name} a déjà accepté : il ou elle sera prévenu(e). Vous pourrez refaire une demande plus tard si besoin.`
+        : 'Le voyageur sera prévenu. Vous pourrez refaire une demande plus tard si besoin.',
       async () => {
-        const { error } = await supabase.rpc('cancel_request', { p_request_id: id });
+        const { error } = await supabase.rpc('cancel_request', { p_request_id: r.id });
         if (error) setError(error.message);
         else load();
       },
-      'Oui, annuler',
+      'Oui, annuler la demande',
     );
   }
 
@@ -109,8 +129,8 @@ export default function Demandes() {
 
               {r.direction === 'recue' && r.status === 'en_attente' ? (
                 <View style={{ flexDirection: 'row', gap: space.sm }}>
-                  <Button title="Refuser" variant="secondary" style={{ flex: 1 }} onPress={() => respond(r.id, false)} disabled={busyId === r.id} />
-                  <Button title="Accepter" style={{ flex: 1 }} onPress={() => respond(r.id, true)} loading={busyId === r.id} />
+                  <Button title="Refuser" variant="secondary" style={{ flex: 1 }} onPress={() => respond(r, false)} disabled={busyId === r.id} />
+                  <Button title="Accepter" style={{ flex: 1 }} onPress={() => respond(r, true)} loading={busyId === r.id} />
                 </View>
               ) : null}
 
@@ -123,7 +143,12 @@ export default function Demandes() {
               ) : null}
 
               {r.direction === 'envoyee' && (r.status === 'en_attente' || r.status === 'acceptee') ? (
-                <Button title="Annuler ma demande" variant="danger" onPress={() => cancel(r.id)} />
+                <Text
+                  accessibilityRole="button"
+                  onPress={() => cancel(r)}
+                  style={{ color: colors.danger, fontWeight: '600', textAlign: 'center', paddingVertical: space.sm }}>
+                  Annuler ma demande
+                </Text>
               ) : null}
             </Card>
           ))}

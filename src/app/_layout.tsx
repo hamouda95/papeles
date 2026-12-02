@@ -38,6 +38,9 @@ function RootNavigator() {
         headerTitleStyle: { color: colors.text },
         contentStyle: { backgroundColor: colors.background },
       }}>
+      {/* Retour de la connexion Google (toujours accessible) */}
+      <Stack.Screen name="auth" options={{ headerShown: false, animation: 'fade' }} />
+
       {/* Non connecté */}
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="connexion" options={{ headerShown: false }} />

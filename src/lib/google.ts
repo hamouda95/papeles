@@ -21,6 +21,19 @@ function tokensFrom(url: string) {
   return out;
 }
 
+// Termine la connexion à partir de l'adresse de retour papeles://auth#access_token=…
+// (utilisé aussi par l'écran /auth quand Android rouvre l'app par ce lien)
+export async function completeSessionFromUrl(url: string): Promise<string | null> {
+  const params = tokensFrom(url);
+  if (params.error_description) return params.error_description.replace(/\+/g, ' ');
+  if (!params.access_token || !params.refresh_token) return null;
+  const { error } = await supabase.auth.setSession({
+    access_token: params.access_token,
+    refresh_token: params.refresh_token,
+  });
+  return error ? error.message : null;
+}
+
 export async function signInWithGoogle(): Promise<string | null> {
   if (DEMO) {
     await supabase.auth.signInWithOAuth({ provider: 'google' });
@@ -44,12 +57,8 @@ export async function signInWithGoogle(): Promise<string | null> {
   const res = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
   if (res.type !== 'success') return null; // fermé par l'utilisateur : rien à signaler
 
-  const params = tokensFrom(res.url);
-  if (params.error_description) return params.error_description.replace(/\+/g, ' ');
-  if (!params.access_token || !params.refresh_token) return 'Connexion Google interrompue, réessayez.';
-  const { error: sessionError } = await supabase.auth.setSession({
-    access_token: params.access_token,
-    refresh_token: params.refresh_token,
-  });
-  return sessionError ? sessionError.message : null;
+  const message = await completeSessionFromUrl(res.url);
+  if (message) return message;
+  const { data: current } = await supabase.auth.getSession();
+  return current.session ? null : 'Connexion Google interrompue, réessayez.';
 }

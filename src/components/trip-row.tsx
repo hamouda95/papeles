@@ -5,6 +5,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { PressableScale } from '@/components/motion';
 import { flagOf } from '@/components/trip-card';
+import { TrustLine } from '@/components/trust';
 import { colors, radius, space } from '@/constants/theme';
 import { formatTime, modeEmoji } from '@/lib/places';
 import type { TripSearchRow } from '@/lib/types';
@@ -53,6 +54,7 @@ export function TripRow({ trip, onPress, last }: { trip: TripSearchRow; onPress:
             <Text style={styles.verified}>✓ vérifié</Text>
           ) : null}
         </View>
+        <TrustLine rating={trip.traveler_rating} reviews={trip.traveler_reviews} deliveries={trip.traveler_deliveries} />
       </View>
       <View style={styles.cta}>
         <Text style={styles.ctaText}>Demander</Text>

@@ -23,10 +23,7 @@ export default function AuthCallback() {
 
   // Connecté : direction l'accueil. Sinon, après 6 s, retour à l'écran de connexion.
   useEffect(() => {
-    if (session) {
-      router.replace('/');
-      return;
-    }
+    if (session) return; // les gardes du routeur emmènent vers Bienvenue ou l'accueil
     const t = setTimeout(() => router.replace('/connexion'), 6000);
     return () => clearTimeout(t);
   }, [session]);

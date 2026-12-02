@@ -24,13 +24,13 @@ const ME = 'me';
 // ---------- Données fictives ----------
 const db: Record<string, Row[]> = {
   profiles: [
-    { id: ME, first_name: '', last_name: '', verified: false },
-    { id: 'u1', first_name: 'Amina', last_name: 'Benali', verified: true },
-    { id: 'u2', first_name: 'Karim', last_name: 'Saidi', verified: true },
-    { id: 'u3', first_name: 'Nadia', last_name: 'Ouali', verified: false },
-    { id: 'u4', first_name: 'Youssef', last_name: 'El Idrissi', verified: true },
-    { id: 'u5', first_name: 'Sami', last_name: 'Mansour', verified: true },
-    { id: 'u6', first_name: 'Leïla', last_name: 'Trabelsi', verified: false },
+    { id: ME, first_name: '', last_name: '', verified: false, deliveries: 0, rating_sum: 0, rating_count: 0, created_at: ago(60 * 24 * 3) },
+    { id: 'u1', first_name: 'Amina', last_name: 'Benali', verified: true, deliveries: 14, rating_sum: 68, rating_count: 14, created_at: ago(60 * 24 * 420) },
+    { id: 'u2', first_name: 'Karim', last_name: 'Saidi', verified: true, deliveries: 6, rating_sum: 29, rating_count: 6, created_at: ago(60 * 24 * 200) },
+    { id: 'u3', first_name: 'Nadia', last_name: 'Ouali', verified: false, deliveries: 0, rating_sum: 0, rating_count: 0, created_at: ago(60 * 24 * 5) },
+    { id: 'u4', first_name: 'Youssef', last_name: 'El Idrissi', verified: true, deliveries: 3, rating_sum: 14, rating_count: 3, created_at: ago(60 * 24 * 90) },
+    { id: 'u5', first_name: 'Sami', last_name: 'Mansour', verified: true, deliveries: 9, rating_sum: 44, rating_count: 9, created_at: ago(60 * 24 * 300) },
+    { id: 'u6', first_name: 'Leïla', last_name: 'Trabelsi', verified: false, deliveries: 1, rating_sum: 5, rating_count: 1, created_at: ago(60 * 24 * 40) },
   ],
   trips: [
     { id: 't1', departure_time: '09:40', traveler_id: 'u1', from_city: 'Paris', from_country: 'France', to_city: 'Alger', to_country: 'Algérie', travel_date: iso(3), mode: 'avion', flight_number: 'AH1005', capacity_pages: 10, notes: 'Remise possible à Orly le matin du départ.', status: 'ouvert' },
@@ -40,35 +40,59 @@ const db: Record<string, Row[]> = {
     { id: 't5', departure_time: '18:00', traveler_id: 'u6', from_city: 'Marseille', from_country: 'France', to_city: 'Tunis', to_country: 'Tunisie', travel_date: iso(12), mode: 'ferry', flight_number: null, capacity_pages: 15, notes: 'Départ du port de Marseille, rendez-vous possible la veille.', status: 'ouvert' },
     { id: 't6', departure_time: '06:00', traveler_id: 'u5', from_city: 'Lille', from_country: 'France', to_city: 'Tanger', to_country: 'Maroc', travel_date: iso(15), mode: 'voiture', flight_number: null, capacity_pages: 30, notes: null, status: 'ouvert' },
     { id: 't7', departure_time: '11:20', traveler_id: 'u1', from_city: 'Toulouse', from_country: 'France', to_city: 'Constantine', to_country: 'Algérie', travel_date: iso(21), mode: 'avion', flight_number: null, capacity_pages: 8, notes: null, status: 'ouvert' },
+    { id: 't9', departure_time: '10:00', traveler_id: 'u5', from_city: 'Lyon', from_country: 'France', to_city: 'Sfax', to_country: 'Tunisie', travel_date: iso(-9), mode: 'avion', flight_number: null, capacity_pages: 5, notes: null, status: 'ouvert' },
     { id: 't8', departure_time: '16:05', traveler_id: ME, from_city: 'Paris', from_country: 'France', to_city: 'Oran', to_country: 'Algérie', travel_date: iso(10), mode: 'avion', flight_number: 'AH1023', capacity_pages: 10, notes: null, status: 'ouvert' },
   ],
   requests: [
     { id: 'r1', trip_id: 't8', sender_id: 'u5', description: 'Acte de naissance pour ma mère', pages: 2, status: 'en_attente', created_at: ago(40), updated_at: ago(40) },
     { id: 'r2', trip_id: 't2', sender_id: ME, description: 'Procuration signée + copie du livret de famille', pages: 4, status: 'acceptee', created_at: ago(60 * 26), updated_at: ago(60 * 20) },
     { id: 'r3', trip_id: 't3', sender_id: ME, description: 'Diplôme original pour une équivalence', pages: 1, status: 'en_attente', created_at: ago(90), updated_at: ago(90) },
+    { id: 'r4', trip_id: 't9', sender_id: ME, description: 'Copie intégrale d’acte de mariage', pages: 2, status: 'livree', meeting_confirmed: true, meeting_place: 'Gare Part-Dieu, hall 1', meeting_at: ago(60 * 24 * 12), created_at: ago(60 * 24 * 14), updated_at: ago(60 * 24 * 8) },
   ],
   identity_checks: [],
+  reviews: [],
+  blocks: [],
+  reports: [],
+  trip_alerts: [
+    { id: 'a1', user_id: ME, from_city: null, to_city: 'Tlemcen', to_country: 'Algérie', created_at: ago(60 * 24) },
+  ],
   notifications: [
+    { id: 'n0', user_id: ME, kind: 'message', request_id: 'r2', title: '💬 K. S.', body: 'Super, à demain alors 🙂', created_at: ago(35), read_at: null },
     { id: 'n1', user_id: ME, kind: 'demande_recue', request_id: 'r1', title: '📩 Nouvelle demande de S. M.', body: 'Acte de naissance pour ma mère (2 p.) · Paris → Oran', created_at: ago(40), read_at: null },
   ],
   messages: [
     { id: 'm1', request_id: 'r2', author_id: ME, body: 'Bonjour Karim, merci d’avoir accepté ! Vous êtes à Marseille quand ?', photo_path: null, is_system: false, created_at: ago(60 * 19) },
     { id: 'm2', request_id: 'r2', author_id: 'u2', body: 'Bonjour ! J’y suis la veille du départ. Gare Saint-Charles, 18 h, ça vous va ?', photo_path: null, is_system: false, created_at: ago(60 * 18) },
     { id: 'm3', request_id: 'r2', author_id: ME, body: 'Parfait, je viendrai avec l’enveloppe ouverte comme prévu.', photo_path: null, is_system: false, created_at: ago(60 * 18 - 5) },
+    { id: 'm4', request_id: 'r2', author_id: 'u2', body: 'Super, à demain alors 🙂', photo_path: null, is_system: false, created_at: ago(35) },
+    { id: 'm5', request_id: 'r4', author_id: ME, body: 'Document bien arrivé. Merci !', photo_path: null, is_system: true, created_at: ago(60 * 24 * 8) },
   ],
 };
 
 // ---------- Vues (mêmes règles que le SQL) ----------
 const profile = (id: string) => db.profiles.find((p) => p.id === id)!;
+const ratingOf = (p: Row) => (p.rating_count > 0 ? Math.round((p.rating_sum / p.rating_count) * 10) / 10 : null);
+const isBlocked = (other: string) => db.blocks.some((b) => (b.blocker_id === ME && b.blocked_id === other) || (b.blocked_id === ME && b.blocker_id === other));
+function preview(m: Row | undefined) {
+  if (!m) return null;
+  if (m.body) return m.body.slice(0, 90);
+  if (m.photo_path || m.photo_deleted_at) return '📷 Photo';
+  if (m.attachment_type === 'audio') return '🎤 Message vocal';
+  if (m.attachment_type === 'pdf') return `📄 ${m.attachment_name ?? 'PDF'}`;
+  return null;
+}
 
 function tripSearch(): Row[] {
   const today = iso(0);
   return db.trips
-    .filter((t) => t.status === 'ouvert' && t.travel_date >= today)
+    .filter((t) => t.status === 'ouvert' && t.travel_date >= today && !isBlocked(t.traveler_id))
     .map((t) => {
       const p = profile(t.traveler_id);
       const { traveler_id, flight_number, status, ...rest } = t;
-      return { ...rest, traveler_initials: initials(p), traveler_verified: p.verified, is_mine: traveler_id === ME };
+      return {
+        ...rest, traveler_initials: initials(p), traveler_verified: p.verified, is_mine: traveler_id === ME,
+        traveler_rating: ratingOf(p), traveler_reviews: p.rating_count, traveler_deliveries: p.deliveries, traveler_since: p.created_at,
+      };
     });
 }
 
@@ -77,6 +101,7 @@ function myRequests(): Row[] {
     const t = db.trips.find((x) => x.id === r.trip_id)!;
     if (r.sender_id !== ME && t.traveler_id !== ME) return [];
     const cp = profile(r.sender_id === ME ? t.traveler_id : r.sender_id);
+    const last = db.messages.filter((m) => m.request_id === r.id).sort((a, b) => (a.created_at < b.created_at ? 1 : -1))[0];
     // Prénom seulement une fois le rendez-vous confirmé (comme la vraie base)
     const revealed = !!r.meeting_confirmed || ['remise', 'livree'].includes(r.status);
     return [{
@@ -92,6 +117,14 @@ function myRequests(): Row[] {
       meeting_confirmed: !!r.meeting_confirmed,
       departure_time: t.departure_time ?? null,
       trip_status: t.status,
+      counterpart_rating: ratingOf(cp),
+      counterpart_reviews: cp.rating_count,
+      counterpart_deliveries: cp.deliveries,
+      my_review_rating: db.reviews.find((v) => v.request_id === r.id && v.author_id === ME)?.rating ?? null,
+      counterpart_blocked: db.blocks.some((b) => b.blocker_id === ME && b.blocked_id === cp.id),
+      last_message_at: last?.created_at ?? null,
+      last_message: preview(last),
+      unread_count: db.notifications.filter((n) => n.user_id === ME && n.request_id === r.id && n.kind === 'message' && !n.read_at).length,
     }];
   });
 }
@@ -104,6 +137,7 @@ function source(table: string): Row[] {
   if (table === 'messages') return db.messages;
   if (table === 'notifications') return db.notifications.filter((n) => n.user_id === ME);
   if (table === 'identity_checks') return db.identity_checks.filter((c) => c.user_id === ME);
+  if (table === 'trip_alerts') return db.trip_alerts.filter((a) => a.user_id === ME);
   return db[table] ?? [];
 }
 
@@ -240,6 +274,17 @@ class Query implements PromiseLike<Result> {
       addMessage(row);
       return { data: { ...row }, error: null };
     }
+    if (this.table === 'trip_alerts') {
+      const mine = db.trip_alerts.filter((a) => a.user_id === ME);
+      const p: Row = { from_city: null, to_city: null, ...this.payload };
+      if (mine.length >= 10) return { data: null, error: { message: 'new row violates row-level security policy' } };
+      if (mine.some((a) => a.from_city === p.from_city && a.to_city === p.to_city && a.to_country === p.to_country)) {
+        return { data: null, error: { message: 'Doublon', code: '23505' } };
+      }
+      const row = { id: uid(), created_at: now, ...p, user_id: ME };
+      db.trip_alerts.push(row);
+      return { data: row, error: null };
+    }
     if (this.table === 'identity_checks') {
       if (profile(ME).verified || db.identity_checks.some((c) => c.user_id === ME && c.status === 'en_attente')) {
         return { data: null, error: { message: 'Une vérification est déjà en cours ou faite' } };
@@ -265,6 +310,10 @@ class Query implements PromiseLike<Result> {
 function rpc(name: string, args: Row): Promise<Result> {
   const fail = (message: string) => ({ data: null, error: { message } });
   const res = (() => {
+    if (name === 'my_stats') {
+      const p = profile(ME);
+      return { data: [{ rating: ratingOf(p), reviews: p.rating_count, deliveries: p.deliveries, member_since: p.created_at }], error: null };
+    }
     const r = db.requests.find((x) => x.id === args.p_request_id);
     if (!r) return fail('Demande introuvable');
     const t = db.trips.find((x) => x.id === r.trip_id)!;
@@ -322,6 +371,34 @@ function rpc(name: string, args: Row): Promise<Result> {
         r.meeting_confirmed = true;
         system('✅ Rendez-vous confirmé.');
         break;
+      case 'leave_review': {
+        if (r.status !== 'livree') return fail('Un avis se laisse une fois le document arrivé');
+        if (db.reviews.some((v) => v.request_id === r.id && v.author_id === ME)) return fail('Vous avez déjà laissé un avis');
+        db.reviews.push({ id: uid(), request_id: r.id, author_id: ME, rating: args.p_rating, comment: args.p_comment ?? null, created_at: now });
+        const target = profile(r.sender_id === ME ? t.traveler_id : r.sender_id);
+        target.rating_sum += args.p_rating;
+        target.rating_count += 1;
+        return { data: null, error: null };
+      }
+      case 'block_user': {
+        const other = r.sender_id === ME ? t.traveler_id : r.sender_id;
+        if (r.status === 'remise') return fail('Impossible de bloquer pendant que le document voyage. Signalez plutôt le problème.');
+        if (!db.blocks.some((b) => b.blocker_id === ME && b.blocked_id === other)) db.blocks.push({ blocker_id: ME, blocked_id: other });
+        for (const q of db.requests) {
+          const qt = db.trips.find((x) => x.id === q.trip_id)!;
+          const pair = [q.sender_id, qt.traveler_id];
+          if (pair.includes(ME) && pair.includes(other) && ['en_attente', 'acceptee'].includes(q.status)) q.status = 'annulee';
+        }
+        return { data: null, error: null };
+      }
+      case 'unblock_user': {
+        const other = r.sender_id === ME ? t.traveler_id : r.sender_id;
+        db.blocks = db.blocks.filter((b) => !(b.blocker_id === ME && b.blocked_id === other));
+        return { data: null, error: null };
+      }
+      case 'report_user':
+        db.reports.push({ id: uid(), request_id: r.id, reason: args.p_reason, details: args.p_details ?? null, created_at: now });
+        return { data: null, error: null };
       default:
         return fail('Fonction inconnue');
     }

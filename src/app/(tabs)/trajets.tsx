@@ -1,20 +1,24 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { Text, View } from 'react-native';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 
+import { PressableScale, Skeleton } from '@/components/motion';
+import { HeroPage } from '@/components/page-hero';
 import { TripCard } from '@/components/trip-card';
-import { Badge, Button, Empty, ErrorText, Screen, Title } from '@/components/ui';
+import { Badge, Button, Card, Empty, ErrorText } from '@/components/ui';
 import { colors, space } from '@/constants/theme';
 import { confirmAction } from '@/lib/confirm';
 import { useNotifications } from '@/lib/notifications';
 import { toIsoDate } from '@/lib/places';
 import { supabase } from '@/lib/supabase';
-import type { Trip } from '@/lib/types';
+import type { MyRequestRow, Trip } from '@/lib/types';
 
 export default function MesTrajets() {
   const [trips, setTrips] = useState<Trip[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [received, setReceived] = useState<MyRequestRow[]>([]);
   const { version, tripsVersion } = useNotifications();
 
   const load = useCallback(async () => {
@@ -26,7 +30,9 @@ export default function MesTrajets() {
       .gte('travel_date', toIsoDate(new Date()))
       .neq('status', 'annule')
       .order('travel_date');
+    const { data: reqs } = await supabase.from('my_requests').select('*').eq('direction', 'recue');
     setLoading(false);
+    setReceived((reqs ?? []) as MyRequestRow[]);
     if (error) setError(error.message);
     else setTrips((data ?? []) as Trip[]);
   }, []);
@@ -50,33 +56,78 @@ export default function MesTrajets() {
     );
   }
 
+  function summary(tripId: string) {
+    const rs = received.filter((r) => r.trip_id === tripId);
+    const pending = rs.filter((r) => r.status === 'en_attente').length;
+    const active = rs.filter((r) => ['acceptee', 'remise'].includes(r.status)).length;
+    return { pending, active, total: rs.length };
+  }
+
   return (
-    <Screen>
-      <Title subtitle="Vous partez bientôt ? Proposez de porter quelques feuilles.">Mes trajets</Title>
-      <Button title="+ Ajouter un trajet" onPress={() => router.push('/nouveau-trajet')} />
+    <HeroPage
+      title="Mes trajets"
+      subtitle="Vous partez bientôt ? Portez quelques feuilles."
+      right={
+        <PressableScale onPress={() => router.push('/nouveau-trajet')} accessibilityRole="button" accessibilityLabel="Ajouter un trajet" style={styles.add}>
+          <Text style={styles.addText}>＋</Text>
+        </PressableScale>
+      }>
       <ErrorText message={error} />
 
       {loading ? (
-        <ActivityIndicator color={colors.primary} />
+        <Card style={{ gap: space.sm }}>
+          <Skeleton height={18} width="50%" />
+          <Skeleton height={44} />
+        </Card>
       ) : trips.length === 0 ? (
-        <Empty title="Aucun trajet à venir" hint="Ajoutez votre prochain voyage pour aider quelqu'un." />
+        <Card>
+          <Empty title="Aucun trajet à venir" hint="Ajoutez votre prochain voyage : les expéditeurs vous trouveront dans Rechercher." />
+          <Button title="+ Ajouter un trajet" onPress={() => router.push('/nouveau-trajet')} />
+        </Card>
       ) : (
-        <View style={{ gap: space.md }}>
-          {trips.map((t) => (
-            <TripCard
-              key={t.id}
-              trip={t}
-              badge={
-                <View style={{ flexDirection: 'row', gap: space.sm }}>
-                  <Badge label={t.status === 'ouvert' ? 'Ouvert aux demandes' : 'Complet'} />
-                  {t.flight_number ? <Badge label={`Vol ${t.flight_number}`} /> : null}
-                </View>
-              }
-              footer={<Button title="Annuler le trajet" variant="danger" onPress={() => cancelTrip(t)} />}
-            />
-          ))}
-        </View>
+        trips.map((t, i) => {
+          const s = summary(t.id);
+          return (
+            <Animated.View key={t.id} entering={FadeInDown.delay(i * 60).springify().damping(18)}>
+              <TripCard
+                trip={t}
+                badge={
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+                    <Badge label={t.status === 'ouvert' ? 'Ouvert aux demandes' : 'Complet'} tone={t.status === 'ouvert' ? 'success' : 'warning'} />
+                    {t.flight_number ? <Badge label={`Vol ${t.flight_number}`} /> : null}
+                    {s.pending ? <Badge label={`📩 ${s.pending} à traiter`} tone="warning" /> : null}
+                    {s.active ? <Badge label={`🤝 ${s.active} en cours`} /> : null}
+                  </View>
+                }
+                footer={
+                  <View style={{ gap: space.xs }}>
+                    {s.total ? (
+                      <Button title="📩 Voir les demandes" onPress={() => router.push({ pathname: '/demandes', params: { tab: 'recue' } })} />
+                    ) : null}
+                    <Text accessibilityRole="button" onPress={() => cancelTrip(t)} style={{ color: colors.danger, fontWeight: '700', textAlign: 'center', paddingVertical: space.sm }}>
+                      Annuler ce trajet
+                    </Text>
+                  </View>
+                }
+              />
+            </Animated.View>
+          );
+        })
       )}
-    </Screen>
+    </HeroPage>
   );
 }
+
+const styles = {
+  add: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: 'rgba(255,255,255,0.22)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.45)',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+  addText: { color: '#fff', fontSize: 26, fontWeight: '700' as const, lineHeight: 30 },
+};

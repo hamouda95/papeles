@@ -41,6 +41,9 @@ function RootNavigator() {
       {/* Non connecté */}
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="connexion" options={{ headerShown: false }} />
+        {/* Retour de la connexion Google : utile seulement tant qu'on n'est pas connecté.
+            Une fois la session ouverte, le routeur part de lui-même vers Bienvenue ou l'accueil. */}
+        <Stack.Screen name="auth" options={{ headerShown: false, animation: 'fade' }} />
       </Stack.Protected>
 
       {/* Connecté mais profil incomplet */}
@@ -57,9 +60,6 @@ function RootNavigator() {
         <Stack.Screen name="verification" options={{ title: 'Vérification', headerBackTitle: 'Retour' }} />
         <Stack.Screen name="soutenir" options={{ presentation: 'modal', title: 'Soutenir' }} />
       </Stack.Protected>
-
-      {/* Retour de la connexion Google (toujours accessible, placé en dernier pour ne jamais être l'écran par défaut) */}
-      <Stack.Screen name="auth" options={{ headerShown: false, animation: 'fade' }} />
     </Stack>
   );
 }

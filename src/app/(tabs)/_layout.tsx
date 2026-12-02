@@ -7,7 +7,7 @@ import { useNotifications } from '@/lib/notifications';
 
 // Mobile : vraie barre d'onglets native (iOS / Android).
 function MobileTabs() {
-  const { unread } = useNotifications();
+  const { unread, unreadMessages } = useNotifications();
   return (
     <NativeTabs backgroundColor={colors.surface} labelStyle={{ selected: { color: colors.primary } }}>
       <NativeTabs.Trigger name="index">
@@ -16,7 +16,7 @@ function MobileTabs() {
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="trajets">
-        <NativeTabs.Trigger.Label>Mes trajets</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>Trajets</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="airplane" md="flight" />
       </NativeTabs.Trigger>
 
@@ -24,6 +24,12 @@ function MobileTabs() {
         <NativeTabs.Trigger.Label>Demandes</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'envelope', selected: 'envelope.fill' }} md="mail" />
         <NativeTabs.Trigger.Badge hidden={unread === 0}>{String(unread)}</NativeTabs.Trigger.Badge>
+      </NativeTabs.Trigger>
+
+      <NativeTabs.Trigger name="messages">
+        <NativeTabs.Trigger.Label>Messages</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf={{ default: 'bubble.left.and.bubble.right', selected: 'bubble.left.and.bubble.right.fill' }} md="chat" />
+        <NativeTabs.Trigger.Badge hidden={unreadMessages === 0}>{String(unreadMessages)}</NativeTabs.Trigger.Badge>
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="profil">
@@ -41,7 +47,7 @@ const icon = (glyph: string) =>
   };
 
 function WebTabs() {
-  const { unread } = useNotifications();
+  const { unread, unreadMessages } = useNotifications();
   return (
     <Tabs
       screenOptions={{
@@ -52,13 +58,22 @@ function WebTabs() {
         tabBarLabelStyle: { fontSize: 12, fontWeight: '600' },
       }}>
       <Tabs.Screen name="index" options={{ title: 'Rechercher', tabBarIcon: icon('🔍') }} />
-      <Tabs.Screen name="trajets" options={{ title: 'Mes trajets', tabBarIcon: icon('✈️') }} />
+      <Tabs.Screen name="trajets" options={{ title: 'Trajets', tabBarIcon: icon('✈️') }} />
       <Tabs.Screen
         name="demandes"
         options={{
           title: 'Demandes',
           tabBarIcon: icon('✉️'),
           tabBarBadge: unread > 0 ? unread : undefined,
+          tabBarBadgeStyle: { backgroundColor: colors.accent, color: '#fff', fontSize: 11 },
+        }}
+      />
+      <Tabs.Screen
+        name="messages"
+        options={{
+          title: 'Messages',
+          tabBarIcon: icon('💬'),
+          tabBarBadge: unreadMessages > 0 ? unreadMessages : undefined,
           tabBarBadgeStyle: { backgroundColor: colors.accent, color: '#fff', fontSize: 11 },
         }}
       />

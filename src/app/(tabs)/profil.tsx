@@ -1,19 +1,30 @@
-import { router } from 'expo-router';
-import { Linking, Text, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Linking, StyleSheet, Text, View } from 'react-native';
 
+import { AlertsCard } from '@/components/alerts-card';
 import { NotificationSettings } from '@/components/notification-settings';
-import { Badge, Button, Card, Label, Muted, Screen, Title } from '@/components/ui';
+import { HeroPage } from '@/components/page-hero';
+import { memberSince } from '@/components/trust';
+import { Badge, Button, Card, Label, Muted } from '@/components/ui';
 import { APP_NAME, SLOGAN } from '@/constants/brand';
 import { colors, space } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
+import { supabase } from '@/lib/supabase';
+import type { MyStats } from '@/lib/types';
 
 export default function Profil() {
   const { profile, session, signOut } = useAuth();
+  const [stats, setStats] = useState<MyStats | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      supabase.rpc('my_stats').then(({ data }) => setStats((Array.isArray(data) ? data[0] : data) ?? null));
+    }, []),
+  );
+  const rating = stats?.rating != null && stats.reviews > 0 ? Number(stats.rating).toLocaleString('fr-FR', { minimumFractionDigits: 1 }) : '—';
 
   return (
-    <Screen>
-      <Title>Profil</Title>
-
+    <HeroPage title="Profil" subtitle={memberSince(stats?.member_since) ?? ' '}>
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
           <View
@@ -25,7 +36,7 @@ export default function Profil() {
               alignItems: 'center',
               justifyContent: 'center',
             }}>
-            <Text style={{ fontSize: 18, fontWeight: '700', color: colors.primary }}>{profile?.initials}</Text>
+            <Text style={{ fontSize: 18, fontWeight: '700', color: colors.primary }}>{profile?.initials?.replace(/[.\s]/g, '')}</Text>
           </View>
           <View style={{ gap: space.xs, flex: 1 }}>
             <Text style={{ fontSize: 18, fontWeight: '700', color: colors.text }}>
@@ -35,11 +46,20 @@ export default function Profil() {
             {profile?.verified ? <Badge label="Identité vérifiée" tone="success" /> : <Badge label="Identité non vérifiée" tone="warning" />}
           </View>
         </View>
+        <View style={styles.stats}>
+          <Stat value={rating} label={stats?.reviews ? `⭐ ${stats.reviews} avis` : '⭐ note'} />
+          <View style={styles.vsep} />
+          <Stat value={String(stats?.deliveries ?? 0)} label="remises réussies" />
+          <View style={styles.vsep} />
+          <Stat value={profile?.verified ? '✓' : '—'} label="identité" />
+        </View>
         <Muted>Les autres utilisateurs voient seulement « {profile?.initials} » jusqu'au rendez-vous confirmé.</Muted>
         {!profile?.verified ? (
           <Button title="🪪 Vérifier mon identité" onPress={() => router.push('/verification')} />
         ) : null}
       </Card>
+
+      <AlertsCard />
 
       <NotificationSettings />
 
@@ -82,6 +102,22 @@ export default function Profil() {
       <Muted style={{ textAlign: 'center' }}>
         {APP_NAME} · {SLOGAN}
       </Muted>
-    </Screen>
+    </HeroPage>
   );
 }
+
+function Stat({ value, label }: { value: string; label: string }) {
+  return (
+    <View style={{ flex: 1, alignItems: 'center', gap: 2 }}>
+      <Text style={styles.statValue}>{value}</Text>
+      <Text style={styles.statLabel}>{label}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  stats: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.background, borderRadius: 16, paddingVertical: space.md },
+  vsep: { width: 1, alignSelf: 'stretch', backgroundColor: colors.border },
+  statValue: { fontSize: 22, fontWeight: '900', color: colors.text },
+  statLabel: { fontSize: 12, fontWeight: '700', color: colors.textMuted },
+});

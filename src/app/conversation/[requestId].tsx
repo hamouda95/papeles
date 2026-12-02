@@ -22,6 +22,9 @@ import {
 } from '@/components/attachment-bubbles';
 import { formatMeeting, MeetingCard } from '@/components/meeting-card';
 import { PressableScale } from '@/components/motion';
+import { ReviewCard } from '@/components/review-card';
+import { SafetyMenu, SafetyMenuButton } from '@/components/safety-menu';
+import { MemberCard } from '@/components/trust';
 import { MessagePhoto } from '@/components/message-photo';
 import { Badge, Button, Card, ErrorText, Input, Muted } from '@/components/ui';
 import { colors, radius, space } from '@/constants/theme';
@@ -45,6 +48,7 @@ export default function Conversation() {
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [menu, setMenu] = useState(false);
   const listRef = useRef<FlatList<Message>>(null);
   const { version, markRequestRead, setActiveRequest } = useNotifications();
 
@@ -278,7 +282,7 @@ export default function Conversation() {
     );
   }
 
-  const canWrite = req && ['acceptee', 'remise'].includes(req.status);
+  const canWrite = req && ['acceptee', 'remise'].includes(req.status) && !req.counterpart_blocked;
   const meetingLabel = req?.meeting_place
     ? `📍 ${req.meeting_place}${req.meeting_at ? ` · ${formatMeeting(req.meeting_at)}` : ''}`
     : '📍 Rendez-vous à fixer';
@@ -302,7 +306,13 @@ export default function Conversation() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={['bottom', 'left', 'right']}>
-      <Stack.Screen options={{ title: req?.counterpart_name ?? 'Conversation' }} />
+      <Stack.Screen
+        options={{
+          title: req?.counterpart_name ?? 'Conversation',
+          headerRight: () => (req ? <SafetyMenuButton onPress={() => setMenu(true)} /> : null),
+        }}
+      />
+      {req ? <SafetyMenu req={req} visible={menu} onClose={() => setMenu(false)} onChanged={loadRequest} /> : null}
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -333,6 +343,15 @@ export default function Conversation() {
               {expanded ? (
                 <Animated.View entering={FadeInDown.springify().damping(18)}>
                   <ScrollView style={{ maxHeight: height * 0.55 }} contentContainerStyle={{ gap: space.sm, paddingTop: space.sm }} nestedScrollEnabled>
+                    <MemberCard
+                      role={isTraveler ? 'Expéditeur' : 'Voyageur'}
+                      name={req.counterpart_name}
+                      verified={req.counterpart_verified}
+                      rating={req.counterpart_rating}
+                      reviews={req.counterpart_reviews}
+                      deliveries={req.counterpart_deliveries}
+                    />
+                    {req.counterpart_blocked ? <Badge label="⛔ Vous avez bloqué cette personne" tone="danger" /> : null}
                     <Muted>
                       {req.description} · {req.pages} page{req.pages > 1 ? 's' : ''}
                     </Muted>
@@ -433,6 +452,7 @@ export default function Conversation() {
           </View>
         ) : (
           <View style={{ padding: space.md, gap: 4 }}>
+            {req ? <ReviewCard req={req} onDone={loadRequest} /> : null}
             <Muted style={{ textAlign: 'center' }}>
               {req?.status === 'livree'
                 ? 'Document arrivé : la conversation est terminée. Les photos et fichiers ont été supprimés.'

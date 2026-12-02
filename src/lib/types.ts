@@ -29,6 +29,10 @@ export type TripSearchRow = Omit<Trip, 'flight_number' | 'status'> & {
   traveler_initials: string;
   traveler_verified: boolean;
   is_mine: boolean;
+  traveler_rating?: number | null; // moyenne des avis (1 décimale)
+  traveler_reviews?: number;
+  traveler_deliveries?: number;
+  traveler_since?: string;
 };
 
 export type Message = {
@@ -68,6 +72,30 @@ export type MyRequestRow = {
   meeting_confirmed: boolean;
   departure_time?: string | null; // HH:MM:SS
   trip_status?: 'ouvert' | 'complet' | 'annule';
+  updated_at?: string;
+  counterpart_rating?: number | null;
+  counterpart_reviews?: number;
+  counterpart_deliveries?: number;
+  my_review_rating?: number | null;
+  counterpart_blocked?: boolean;
+  last_message_at?: string | null;
+  unread_count?: number;
+  last_message?: string | null;
+};
+
+export type TripAlert = {
+  id: string;
+  from_city: string | null;
+  to_city: string | null;
+  to_country: 'Algérie' | 'Maroc' | 'Tunisie';
+  created_at: string;
+};
+
+export type MyStats = {
+  rating: number | null;
+  reviews: number;
+  deliveries: number;
+  member_since: string;
 };
 
 export type IdentityCheck = {

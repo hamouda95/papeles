@@ -6,6 +6,7 @@ import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AlertCta } from '@/components/alert-cta';
 import { FilterPill, OptionSheet, type Option } from '@/components/filter-sheet';
 import { PlaceSearch, type Place } from '@/components/place-search';
 import { Appear, PressableScale, Skeleton } from '@/components/motion';
@@ -197,6 +198,7 @@ export default function Rechercher() {
                 title="Aucun voyageur pour ces filtres"
                 hint={activeCount ? 'Élargissez les filtres : la liste se met aussi à jour toute seule.' : 'Revenez bientôt : la liste se met à jour toute seule.'}
               />
+              <AlertCta from={fromPlace} dest={dest} />
               {activeCount ? <Button title="Voir tous les trajets" variant="secondary" onPress={resetFilters} /> : null}
             </Animated.View>
           ) : (
@@ -213,6 +215,9 @@ export default function Rechercher() {
               </Card>
             </Appear>
           )}
+          {!loading && trips.length > 0 && dest ? (
+            <AlertCta from={fromPlace} dest={dest} compact />
+          ) : null}
         </View>
       </ScrollView>
 

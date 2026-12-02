@@ -3,6 +3,7 @@ import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import { PressableScale } from '@/components/motion';
 import { Card, Muted } from '@/components/ui';
+import { memberSince, TrustLine } from '@/components/trust';
 import { colors, radius, space } from '@/constants/theme';
 import { formatDate, formatTime, modeEmoji } from '@/lib/places';
 import type { TravelMode } from '@/lib/types';
@@ -19,6 +20,10 @@ type TripLike = {
   notes?: string | null;
   traveler_initials?: string;
   traveler_verified?: boolean;
+  traveler_rating?: number | null;
+  traveler_reviews?: number;
+  traveler_deliveries?: number;
+  traveler_since?: string;
 };
 
 const FLAGS: Record<string, string> = { France: '🇫🇷', Algérie: '🇩🇿', Maroc: '🇲🇦', Tunisie: '🇹🇳' };
@@ -58,7 +63,9 @@ export function TripCard({ trip, footer, badge, onPress }: Props) {
             <Text style={styles.name}>{trip.traveler_initials}</Text>
             <Text style={[styles.meta, trip.traveler_verified && { color: colors.success }]}>
               {trip.traveler_verified ? 'Identité vérifiée' : 'Identité non vérifiée'}
+              {memberSince(trip.traveler_since) ? <Text style={{ color: colors.textMuted }}> · {memberSince(trip.traveler_since)}</Text> : null}
             </Text>
+            <TrustLine rating={trip.traveler_rating} reviews={trip.traveler_reviews} deliveries={trip.traveler_deliveries} />
           </View>
           <View style={styles.modePill}>
             <Text style={{ fontSize: 18 }}>{modeEmoji(trip.mode)}</Text>

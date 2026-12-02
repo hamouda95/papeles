@@ -15,7 +15,8 @@ export type AppNotification = {
 };
 
 type NotificationsState = {
-  unread: number;
+  unread: number; // notifications hors messages (onglet Demandes)
+  unreadMessages: number; // messages non lus (onglet Messages)
   latest: AppNotification | null; // dernière arrivée, pour la bannière
   version: number; // augmente à chaque nouvelle notification : les écrans s'en servent pour se recharger
   tripsVersion: number; // augmente quand un trajet change n'importe où (signal diffusé par la base)
@@ -32,6 +33,7 @@ export function NotificationsProvider({ children }: PropsWithChildren) {
   const { session, refreshProfile } = useAuth();
   const userId = session?.user.id;
   const [unread, setUnread] = useState(0);
+  const [unreadMessages, setUnreadMessages] = useState(0);
   const [latest, setLatest] = useState<AppNotification | null>(null);
   const [version, setVersion] = useState(0);
   const [tripsVersion, setTripsVersion] = useState(0);
@@ -40,14 +42,21 @@ export function NotificationsProvider({ children }: PropsWithChildren) {
   const activeRequest = useRef<string | null>(null);
 
   const refreshCount = useCallback(async () => {
-    if (!userId) return setUnread(0);
-    const { data } = await supabase.from('notifications').select('id').is('read_at', null);
-    setUnread(data?.length ?? 0);
+    if (!userId) {
+      setUnread(0);
+      setUnreadMessages(0);
+      return;
+    }
+    const { data } = await supabase.from('notifications').select('id, kind').is('read_at', null);
+    const rows = (data ?? []) as { kind: string }[];
+    setUnreadMessages(rows.filter((n) => n.kind === 'message').length);
+    setUnread(rows.filter((n) => n.kind !== 'message').length);
   }, [userId]);
 
   useEffect(() => {
     if (!userId) {
       setUnread(0);
+      setUnreadMessages(0);
       return;
     }
     refreshCount();
@@ -63,7 +72,8 @@ export function NotificationsProvider({ children }: PropsWithChildren) {
           if (n.kind.startsWith('identite')) refreshProfile();
           // Pas de bannière pour la conversation qu'on est déjà en train de lire
           if (n.request_id && n.request_id === activeRequest.current) return;
-          setUnread((u) => u + 1);
+          if (n.kind === 'message') setUnreadMessages((u) => u + 1);
+          else setUnread((u) => u + 1);
           setLatest(n);
           if (hideTimer.current) clearTimeout(hideTimer.current);
           hideTimer.current = setTimeout(() => setLatest(null), 6000);
@@ -104,7 +114,8 @@ export function NotificationsProvider({ children }: PropsWithChildren) {
   const markAllRead = useCallback(async () => {
     if (!userId) return;
     setUnread(0);
-    await supabase.from('notifications').update({ read_at: new Date().toISOString() }).is('read_at', null);
+    // Les messages restent non lus tant que la conversation n'est pas ouverte
+    await supabase.from('notifications').update({ read_at: new Date().toISOString() }).is('read_at', null).neq('kind', 'message');
   }, [userId]);
 
   const markRequestRead = useCallback(
@@ -122,7 +133,7 @@ export function NotificationsProvider({ children }: PropsWithChildren) {
 
   return (
     <NotificationsContext.Provider
-      value={{ unread, latest, version, tripsVersion, dismissLatest: () => setLatest(null), markAllRead, markRequestRead,
+      value={{ unread, unreadMessages, latest, version, tripsVersion, dismissLatest: () => setLatest(null), markAllRead, markRequestRead,
         setActiveRequest,
       }}>
       {children}

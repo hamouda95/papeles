@@ -323,11 +323,12 @@ if (has('confiance_alertes')) {
 
   console.log('  — alertes —');
   await as(C, `update profiles set first_name='Chloé', last_name='Durand' where id='${C}'`);
-  await as(C, `insert into trip_alerts (to_city) values ('Annaba')`);
-  await as(C, `insert into trip_alerts (from_city, to_city) values ('Lyon', 'Sétif')`);
-  await expectError('pas deux fois la même alerte', () => as(C, `insert into trip_alerts (to_city) values ('Annaba')`));
+  await as(C, `insert into trip_alerts (to_city, to_country) values ('Annaba', 'Algérie')`);
+  await as(C, `insert into trip_alerts (from_city, to_city, to_country) values ('Lyon', 'Sétif', 'Algérie')`);
+  await expectError('pas deux fois la même alerte', () => as(C, `insert into trip_alerts (to_city, to_country) values ('Annaba', 'Algérie')`));
   await expectError('impossible de créer une alerte pour quelqu’un d’autre', () =>
-    as(C, `insert into trip_alerts (user_id, to_city) values ('${A}', 'Oran')`));
+    as(C, `insert into trip_alerts (user_id, to_city, to_country) values ('${A}', 'Oran', 'Algérie')`));
+  await db.exec(`update trips set created_at = created_at - interval '2 days'`);
   await as(A, `insert into trips (traveler_id, from_city, from_country, to_city, to_country, travel_date, mode, departure_time)
                values ('${A}','Paris','France','Annaba','Algérie', current_date + 9, 'avion', '08:15')`);
   await as(A, `insert into trips (traveler_id, from_city, from_country, to_city, to_country, travel_date, mode)
@@ -336,6 +337,19 @@ if (has('confiance_alertes')) {
   alerts.length === 1 && alerts[0].title === '🔔 Un voyageur part vers Annaba' && alerts[0].body.includes('A. B.') && alerts[0].body.includes('08h15')
     ? ok('alerte déclenchée (Annaba, avec heure) et pas pour Paris → Sétif (filtre Lyon)') : fail(JSON.stringify(alerts));
   (await as(A, `select * from trip_alerts`)).rows.length === 0 ? ok('les alertes des autres sont invisibles') : fail('alertes visibles');
+  await as(C, `insert into trip_alerts (to_country) values ('Tunisie')`);
+  await db.exec(`update trips set created_at = created_at - interval '2 days'`);
+  await db.exec(`update notifications set created_at = created_at - interval '2 days' where kind = 'alerte_trajet'`);
+  for (const city of ['Djerba', 'Sousse']) {
+    await as(A, `insert into trips (traveler_id, from_city, from_country, to_city, to_country, travel_date, mode)
+                 values ('${A}','Paris','France','${city}','Tunisie', current_date + 9, 'avion')`);
+  }
+  const tn = (await as(C, `select send_email from notifications where kind = 'alerte_trajet' and (title like '%Djerba%' or title like '%Sousse%') order by created_at`)).rows;
+  tn.length === 2 && tn.filter((n) => n.send_email).length === 1
+    ? ok('alerte « tout le pays » : 2 notifications, 1 seul e-mail sur 24 h') : fail('alertes pays ' + JSON.stringify(tn));
+  const me = (await as(A, `select deliveries from my_stats()`)).rows[0];
+  me.deliveries >= 1 ? ok('mes statistiques (livraisons) visibles dans le profil') : fail('my_stats ' + JSON.stringify(me));
+  await expectError('impossible de gonfler ses statistiques', () => as(A, `update profiles set deliveries = 99 where id = '${A}'`));
 
   console.log('  — signalement et blocage —');
   const reqC = await (async () => {
@@ -351,7 +365,10 @@ if (has('confiance_alertes')) {
   (await as(C, `select * from reports`)).rows.length === 0 ? ok('la personne signalée ne voit pas le signalement') : fail('signalement visible');
   await expectError('motif de signalement inconnu refusé', () => as(A, `select report_user('${reqC}', 'xyz', null)`));
 
+  const before = (await db.query(`select count(*)::int c from notifications where user_id = '${C}'`)).rows[0].c;
   await as(A, `select block_user('${reqC}')`);
+  (await db.query(`select count(*)::int c from notifications where user_id = '${C}'`)).rows[0].c === before
+    ? ok('la personne bloquée n’est pas prévenue') : fail('notification envoyée au bloqué');
   (await as(C, `select status from my_requests where id = '${reqC}'`)).rows[0].status === 'annulee'
     ? ok('bloquer annule la demande en cours') : fail('statut après blocage');
   (await as(C, `select * from trip_search where traveler_initials = 'A. B.'`)).rows.length === 0
@@ -367,10 +384,10 @@ if (has('confiance_alertes')) {
     ? ok('débloquer rend les trajets visibles à nouveau') : fail('déblocage');
 }
 if (has('confiance_alertes')) {
-  for (const city of ['Oran', 'Alger', 'Tunis', 'Rabat', 'Fès', 'Oujda', 'Agadir', 'Nador']) {
-    await as(C, `insert into trip_alerts (to_city) values ('${city}')`);
+  for (const city of ['Rabat', 'Fès', 'Oujda', 'Agadir', 'Nador', 'Tanger', 'Meknès']) {
+    await as(C, `insert into trip_alerts (to_city, to_country) values ('${city}', 'Maroc')`);
   }
-  await expectError('10 alertes maximum par personne', () => as(C, `insert into trip_alerts (to_city) values ('Sfax')`));
+  await expectError('10 alertes maximum par personne', () => as(C, `insert into trip_alerts (to_city, to_country) values ('Sfax', 'Tunisie')`));
 }
 if (has('_push')) {
   console.log('  — notifications push —');

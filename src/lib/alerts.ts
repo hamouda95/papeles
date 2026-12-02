@@ -1,0 +1,30 @@
+// Alertes « Me prévenir » : la base envoie une notification (push, + 1 e-mail par
+// jour au plus) dès qu'un voyageur publie un trajet qui correspond.
+import { supabase } from './supabase';
+import type { TripAlert } from './types';
+
+export const ALERT_COUNTRIES = ['Algérie', 'Maroc', 'Tunisie'] as const;
+export type AlertCountry = (typeof ALERT_COUNTRIES)[number];
+
+export function alertLabel(a: Pick<TripAlert, 'from_city' | 'to_city' | 'to_country'>) {
+  const to = a.to_city ?? `tout le pays (${a.to_country})`;
+  return a.from_city ? `${a.from_city} → ${to}` : `Vers ${to}`;
+}
+
+export async function listAlerts(): Promise<TripAlert[]> {
+  const { data } = await supabase.from('trip_alerts').select('*').order('created_at', { ascending: false });
+  return (data ?? []) as TripAlert[];
+}
+
+export async function createAlert(a: { from_city: string | null; to_city: string | null; to_country: AlertCountry }) {
+  const { error } = await supabase.from('trip_alerts').insert(a);
+  if (!error) return null;
+  if (error.code === '23505') return 'Vous avez déjà cette alerte.';
+  if (/row-level security/i.test(error.message)) return '10 alertes au maximum : supprimez-en une dans Profil.';
+  return error.message;
+}
+
+export async function deleteAlert(id: string) {
+  const { error } = await supabase.from('trip_alerts').delete().eq('id', id);
+  return error?.message ?? null;
+}

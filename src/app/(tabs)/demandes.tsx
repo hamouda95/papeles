@@ -1,23 +1,38 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated';
 
-import { Badge, Button, Card, Chip, ChipRow, Empty, ErrorText, Muted, Screen, Title } from '@/components/ui';
-import { colors, space } from '@/constants/theme';
+import { Skeleton } from '@/components/motion';
+import { HeroPage, Segmented } from '@/components/page-hero';
+import { StatusTimeline } from '@/components/status-timeline';
+import { TrustLine } from '@/components/trust';
+import { Button, Card, Empty, ErrorText } from '@/components/ui';
+import { colors, radius, space } from '@/constants/theme';
 import { confirmAction, toast } from '@/lib/confirm';
 import { useNotifications } from '@/lib/notifications';
 import { formatDate, modeEmoji } from '@/lib/places';
 import { supabase } from '@/lib/supabase';
 import type { MyRequestRow, RequestStatus } from '@/lib/types';
 
-const STATUS: Record<RequestStatus, { label: string; tone: 'neutral' | 'success' | 'warning' | 'danger' }> = {
-  en_attente: { label: 'En attente', tone: 'warning' },
-  acceptee: { label: 'Acceptée', tone: 'success' },
-  refusee: { label: 'Refusée', tone: 'danger' },
-  annulee: { label: 'Annulée', tone: 'danger' },
-  remise: { label: 'Document remis', tone: 'neutral' },
-  livree: { label: 'Livré', tone: 'success' },
-};
+// Prochaine étape, en une phrase, selon qui regarde
+function nextStep(r: MyRequestRow): string | null {
+  const mine = r.direction === 'envoyee';
+  switch (r.status as RequestStatus) {
+    case 'en_attente':
+      return mine ? 'Le voyageur doit répondre' : 'Répondez à cette demande';
+    case 'acceptee':
+      if (!r.meeting_place) return 'Fixez le rendez-vous dans la conversation';
+      if (!r.meeting_confirmed) return r.meeting_proposed_by_me ? 'En attente de confirmation du rendez-vous' : 'Confirmez le rendez-vous proposé';
+      return mine ? 'Remettez le document au rendez-vous' : 'Récupérez le document au rendez-vous';
+    case 'remise':
+      return mine ? 'Confirmez dès que le document est arrivé' : 'Document en route avec vous';
+    case 'livree':
+      return r.my_review_rating ? null : 'Laissez un avis ⭐';
+    default:
+      return null;
+  }
+}
 
 export default function Demandes() {
   const params = useLocalSearchParams<{ tab?: string }>();
@@ -86,74 +101,128 @@ export default function Demandes() {
 
   const visible = rows.filter((r) => r.direction === tab);
   const pendingReceived = rows.filter((r) => r.direction === 'recue' && r.status === 'en_attente').length;
+  const activeSent = rows.filter((r) => r.direction === 'envoyee' && ['en_attente', 'acceptee', 'remise'].includes(r.status)).length;
 
   return (
-    <Screen>
-      <Title>Demandes</Title>
-      <ChipRow>
-        <Chip
-          label={pendingReceived ? `Reçues (${pendingReceived})` : 'Reçues'}
-          selected={tab === 'recue'}
-          onPress={() => setTab('recue')}
-        />
-        <Chip label="Envoyées" selected={tab === 'envoyee'} onPress={() => setTab('envoyee')} />
-      </ChipRow>
+    <HeroPage
+      title="Demandes"
+      subtitle={pendingReceived ? `${pendingReceived} demande${pendingReceived > 1 ? 's' : ''} à traiter` : 'Suivez chaque document, étape par étape'}>
+      <Segmented
+        options={[
+          { key: 'recue', label: 'Reçues', count: pendingReceived },
+          { key: 'envoyee', label: 'Envoyées', count: activeSent },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
 
       <ErrorText message={error} />
 
       {loading ? (
-        <ActivityIndicator color={colors.primary} />
+        [0, 1].map((i) => (
+          <Card key={i} style={{ gap: space.sm }}>
+            <Skeleton height={18} width="60%" />
+            <Skeleton height={12} width="40%" />
+            <Skeleton height={28} />
+          </Card>
+        ))
       ) : visible.length === 0 ? (
-        <Empty
-          title={tab === 'recue' ? 'Aucune demande reçue' : 'Aucune demande envoyée'}
-          hint={tab === 'recue' ? 'Ajoutez un trajet pour recevoir des demandes.' : 'Cherchez un voyageur dans l’onglet Rechercher.'}
-        />
+        <Card>
+          <Empty
+            title={tab === 'recue' ? 'Aucune demande reçue' : 'Aucune demande envoyée'}
+            hint={tab === 'recue' ? 'Ajoutez un trajet pour recevoir des demandes.' : 'Cherchez un voyageur dans l’onglet Rechercher.'}
+          />
+          <Button
+            title={tab === 'recue' ? '+ Ajouter un trajet' : '🔍 Chercher un voyageur'}
+            variant="secondary"
+            onPress={() => router.push(tab === 'recue' ? '/nouveau-trajet' : '/')}
+          />
+        </Card>
       ) : (
-        <View style={{ gap: space.md }}>
-          {visible.map((r) => (
-            <Card key={r.id}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text }}>
-                  {modeEmoji(r.mode)} {r.from_city} → {r.to_city}
-                </Text>
-                <Badge label={STATUS[r.status].label} tone={STATUS[r.status].tone} />
-              </View>
-              <Muted>
-                {formatDate(r.travel_date)} · {r.direction === 'recue' ? 'De' : 'Voyageur'} :{' '}
-                <Text style={{ fontWeight: '600', color: colors.text }}>{r.counterpart_name}</Text>
-                {r.counterpart_verified ? ' ✓' : ''}
-              </Muted>
-              <Text style={{ color: colors.text }}>
-                {r.description} · {r.pages} page{r.pages > 1 ? 's' : ''}
-              </Text>
-
-              {r.direction === 'recue' && r.status === 'en_attente' ? (
-                <View style={{ flexDirection: 'row', gap: space.sm }}>
-                  <Button title="Refuser" variant="secondary" style={{ flex: 1 }} onPress={() => respond(r, false)} disabled={busyId === r.id} />
-                  <Button title="Accepter" style={{ flex: 1 }} onPress={() => respond(r, true)} loading={busyId === r.id} />
+        visible.map((r, i) => {
+          const next = nextStep(r);
+          const open = ['acceptee', 'remise', 'livree'].includes(r.status);
+          const closed = ['refusee', 'annulee'].includes(r.status);
+          return (
+            <Animated.View key={r.id} entering={FadeInDown.delay(i * 50).springify().damping(18)} layout={LinearTransition}>
+              <Card style={closed ? { opacity: 0.75 } : undefined}>
+                <View style={styles.top}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.route} numberOfLines={1}>
+                      {r.from_city} → {r.to_city}
+                    </Text>
+                    <Text style={styles.sub}>
+                      {modeEmoji(r.mode)} {formatDate(r.travel_date)} · {r.pages} page{r.pages > 1 ? 's' : ''}
+                    </Text>
+                  </View>
+                  {r.unread_count ? (
+                    <View style={styles.unread}>
+                      <Text style={styles.unreadText}>💬 {r.unread_count}</Text>
+                    </View>
+                  ) : null}
                 </View>
-              ) : null}
 
-              {['acceptee', 'remise', 'livree'].includes(r.status) ? (
-                <Button
-                  title={r.status === 'livree' ? 'Voir la conversation' : '💬 Ouvrir la conversation'}
-                  variant={r.status === 'livree' ? 'secondary' : 'primary'}
-                  onPress={() => router.push({ pathname: '/conversation/[requestId]', params: { requestId: r.id } })}
-                />
-              ) : null}
+                <View style={styles.person}>
+                  <View style={styles.mono}>
+                    <Text style={styles.monoText}>{r.counterpart_name.replace(/[^A-Za-zÀ-ÿ ]/g, '').split(' ').map((w) => w[0]).join('').slice(0, 2)}</Text>
+                  </View>
+                  <View style={{ flex: 1, gap: 1 }}>
+                    <Text style={styles.name}>
+                      {r.direction === 'recue' ? 'De ' : 'Voyageur : '}
+                      {r.counterpart_name}
+                      {r.counterpart_verified ? <Text style={{ color: colors.success }}> ✓</Text> : null}
+                    </Text>
+                    <TrustLine rating={r.counterpart_rating} reviews={r.counterpart_reviews} deliveries={r.counterpart_deliveries} />
+                  </View>
+                </View>
 
-              {r.direction === 'envoyee' && (r.status === 'en_attente' || r.status === 'acceptee') ? (
-                <Text
-                  accessibilityRole="button"
-                  onPress={() => cancel(r)}
-                  style={{ color: colors.danger, fontWeight: '600', textAlign: 'center', paddingVertical: space.sm }}>
-                  Annuler ma demande
+                <Text style={styles.desc} numberOfLines={2}>
+                  « {r.description} »
                 </Text>
-              ) : null}
-            </Card>
-          ))}
-        </View>
+
+                <StatusTimeline req={r} />
+                {next ? <Text style={styles.next}>→ {next}</Text> : null}
+
+                {r.direction === 'recue' && r.status === 'en_attente' ? (
+                  <View style={{ flexDirection: 'row', gap: space.sm }}>
+                    <Button title="Refuser" variant="secondary" style={{ flex: 1 }} onPress={() => respond(r, false)} disabled={busyId === r.id} />
+                    <Button title="Accepter" style={{ flex: 1 }} onPress={() => respond(r, true)} loading={busyId === r.id} />
+                  </View>
+                ) : null}
+
+                {open ? (
+                  <Button
+                    title={r.status === 'livree' ? (r.my_review_rating ? 'Voir la conversation' : '⭐ Laisser un avis') : '💬 Ouvrir la conversation'}
+                    variant={r.status === 'livree' && r.my_review_rating ? 'secondary' : 'primary'}
+                    onPress={() => router.push({ pathname: '/conversation/[requestId]', params: { requestId: r.id } })}
+                  />
+                ) : null}
+
+                {r.direction === 'envoyee' && (r.status === 'en_attente' || r.status === 'acceptee') ? (
+                  <Text accessibilityRole="button" onPress={() => cancel(r)} style={styles.cancel}>
+                    Annuler ma demande
+                  </Text>
+                ) : null}
+              </Card>
+            </Animated.View>
+          );
+        })
       )}
-    </Screen>
+    </HeroPage>
   );
 }
+
+const styles = StyleSheet.create({
+  top: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
+  route: { fontSize: 18, fontWeight: '900', color: colors.text, letterSpacing: -0.3 },
+  sub: { fontSize: 13, color: colors.textMuted, fontWeight: '600', marginTop: 2 },
+  unread: { backgroundColor: colors.accentSoft, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4 },
+  unreadText: { color: colors.accent, fontWeight: '900', fontSize: 13 },
+  person: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  mono: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
+  monoText: { fontSize: 13, fontWeight: '900', color: colors.primary },
+  name: { fontSize: 14, fontWeight: '700', color: colors.text },
+  desc: { fontSize: 14, color: colors.text, fontStyle: 'italic', backgroundColor: colors.background, borderRadius: radius.md, padding: space.sm },
+  next: { fontSize: 13, fontWeight: '800', color: colors.primary },
+  cancel: { color: colors.danger, fontWeight: '600', textAlign: 'center', paddingVertical: space.xs },
+});

@@ -1,5 +1,5 @@
 import type { Session } from '@supabase/supabase-js';
-import { createContext, useCallback, useContext, useEffect, useState, type PropsWithChildren } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
 
 import { unregisterPush } from './push';
 import { supabase } from './supabase';
@@ -48,16 +48,26 @@ export function AuthProvider({ children }: PropsWithChildren) {
     return () => sub.subscription.unsubscribe();
   }, [loadProfile]);
 
-  const value: AuthState = {
-    loading,
-    session,
-    profile,
-    refreshProfile: () => loadProfile(session?.user.id),
-    signOut: async () => {
-      await unregisterPush().catch(() => {});
-      await supabase.auth.signOut();
-    },
-  };
+  const userId = session?.user.id;
+  const refreshProfile = useCallback(() => loadProfile(userId), [loadProfile, userId]);
+
+  // Déconnexion instantanée : l'écran de connexion s'affiche tout de suite,
+  // le ménage réseau (jeton du téléphone, session côté serveur) se fait en arrière-plan.
+  const signOut = useCallback(async () => {
+    setSession(null);
+    setProfile(null);
+    const withTimeout = (p: Promise<unknown>) =>
+      Promise.race([p, new Promise((resolve) => setTimeout(resolve, 5000))]).catch(() => {});
+    void (async () => {
+      await withTimeout(unregisterPush());
+      await withTimeout(supabase.auth.signOut({ scope: 'local' }));
+    })();
+  }, []);
+
+  const value = useMemo<AuthState>(
+    () => ({ loading, session, profile, refreshProfile, signOut }),
+    [loading, session, profile, refreshProfile, signOut],
+  );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

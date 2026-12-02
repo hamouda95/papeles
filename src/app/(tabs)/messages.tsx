@@ -133,7 +133,7 @@ function ConversationRow({ r, last }: { r: MyRequestRow; last: boolean }) {
           <Text style={[styles.time, unread > 0 && { color: colors.accent, fontWeight: '800' }]}>{when(r.last_message_at ?? r.updated_at)}</Text>
         </View>
         <Text style={styles.route} numberOfLines={1}>
-          {r.from_city} → {r.to_city} · {STATE[r.status]}
+          {r.direction === 'recue' ? 'Vous portez' : 'Vous envoyez'} · {r.from_city} → {r.to_city} · {STATE[r.status]}
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
           <Text style={[styles.preview, unread > 0 && { color: colors.text, fontWeight: '700' }]} numberOfLines={1}>

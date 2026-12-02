@@ -24,6 +24,8 @@ export function stepOf(r: Pick<MyRequestRow, 'status' | 'meeting_confirmed'>) {
 
 export function StatusTimeline({ req }: { req: MyRequestRow }) {
   const step = stepOf(req);
+  // Côté voyageur, la demande est « reçue », pas « envoyée »
+  const steps = req.direction === 'recue' ? ['Reçue', ...STEPS.slice(1)] : STEPS;
   if (step < 0) {
     const label =
       req.status === 'refusee' ? 'Refusée par le voyageur' : req.trip_status === 'annule' ? 'Trajet annulé par le voyageur' : 'Demande annulée';
@@ -34,8 +36,8 @@ export function StatusTimeline({ req }: { req: MyRequestRow }) {
     );
   }
   return (
-    <View style={styles.wrap} accessibilityLabel={`Étape : ${STEPS[step]}`}>
-      {STEPS.map((s, i) => {
+    <View style={styles.wrap} accessible accessibilityLabel={`Étape ${step + 1} sur 5 : ${steps[step]}`}>
+      {steps.map((s, i) => {
         const done = i <= step;
         const current = i === step;
         return (
@@ -46,7 +48,7 @@ export function StatusTimeline({ req }: { req: MyRequestRow }) {
                 {done && !current ? <Text style={styles.check}>✓</Text> : null}
                 {current ? <Animated.View entering={FadeIn.duration(500)} style={styles.pulse} /> : null}
               </View>
-              <View style={[styles.line, { opacity: i === STEPS.length - 1 ? 0 : 1 }, i < step && styles.lineOn]} />
+              <View style={[styles.line, { opacity: i === steps.length - 1 ? 0 : 1 }, i < step && styles.lineOn]} />
             </View>
             <Text style={[styles.label, done && { color: colors.text }, current && { color: colors.primary, fontWeight: '900' }]}>{s}</Text>
           </View>
@@ -59,7 +61,7 @@ export function StatusTimeline({ req }: { req: MyRequestRow }) {
 const styles = StyleSheet.create({
   wrap: { flexDirection: 'row', marginVertical: space.xs },
   step: { flex: 1, alignItems: 'center', gap: 4 },
-  track: { flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch' },
+  track: { flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch', height: 22 },
   line: { flex: 1, height: 3, backgroundColor: colors.border },
   lineOn: { backgroundColor: colors.primary },
   dot: {

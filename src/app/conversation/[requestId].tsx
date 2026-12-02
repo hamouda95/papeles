@@ -25,6 +25,7 @@ import { PressableScale } from '@/components/motion';
 import { ReviewCard } from '@/components/review-card';
 import { SafetyMenu, SafetyMenuButton } from '@/components/safety-menu';
 import { MemberCard } from '@/components/trust';
+import { RequestDetails } from '@/components/request-details';
 import { MessagePhoto } from '@/components/message-photo';
 import { Badge, Button, Card, ErrorText, Input, Muted } from '@/components/ui';
 import { colors, radius, space } from '@/constants/theme';
@@ -77,7 +78,9 @@ export default function Conversation() {
       const actionForMe =
         (req.status === 'acceptee' && !!req.meeting_place && !req.meeting_confirmed && !req.meeting_proposed_by_me) ||
         (req.status === 'remise' && req.direction === 'envoyee');
-      setExpanded(messages.length === 0 || actionForMe);
+      // Sinon replié : les messages gardent la place (rendez-vous à fixer sans message → déplié)
+      const nothingYet = req.status === 'acceptee' && !req.meeting_place && messages.length === 0;
+      setExpanded(actionForMe || nothingYet);
     }
   }, [expanded, req, messagesLoaded, messages.length]);
   const hasMyPhoto = messages.some((m) => m.author_id === myId && m.photo_path);
@@ -335,7 +338,7 @@ export default function Conversation() {
                       {modeEmoji(req.mode)} {req.from_city} → {req.to_city} · {formatDate(req.travel_date)}
                     </Text>
                     <Text style={{ color: colors.textMuted, fontSize: 13 }} numberOfLines={1}>
-                      {meetingLabel}
+                      {isTraveler ? 'Vous portez ce document' : 'Vous envoyez ce document'} · {meetingLabel}
                     </Text>
                   </View>
                   <Badge label={meetingState} tone={meetingTone} />
@@ -344,7 +347,7 @@ export default function Conversation() {
               </PressableScale>
               {expanded ? (
                 <Animated.View entering={FadeInDown.springify().damping(18)}>
-                  <ScrollView style={{ maxHeight: height * 0.55 }} contentContainerStyle={{ gap: space.sm, paddingTop: space.sm }} nestedScrollEnabled>
+                  <ScrollView style={{ maxHeight: height * 0.45 }} contentContainerStyle={{ gap: space.sm, paddingTop: space.sm }} nestedScrollEnabled>
                     <MemberCard
                       role={isTraveler ? 'Expéditeur' : 'Voyageur'}
                       name={req.counterpart_name}
@@ -353,10 +356,14 @@ export default function Conversation() {
                       reviews={req.counterpart_reviews}
                       deliveries={req.counterpart_deliveries}
                     />
+                    {!req.meeting_confirmed && !['remise', 'livree'].includes(req.status) ? (
+                      <Muted>Vous ne voyez que les initiales : les prénoms apparaissent une fois le rendez-vous confirmé.</Muted>
+                    ) : null}
                     {req.counterpart_blocked ? <Badge label="⛔ Vous avez bloqué cette personne" tone="danger" /> : null}
                     <Muted>
                       {req.description} · {req.pages} page{req.pages > 1 ? 's' : ''}
                     </Muted>
+                    <RequestDetails r={req} />
                     <MeetingCard req={req} onChange={loadRequest} />
                     <ProblemLink requestId={requestId} />
                     <StatusAction
@@ -388,6 +395,7 @@ export default function Conversation() {
           keyExtractor={(m) => m.id}
           contentContainerStyle={{ padding: space.lg, paddingHorizontal: gutter, gap: space.sm }}
           onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
+          onLayout={() => listRef.current?.scrollToEnd({ animated: false })}
           ListEmptyComponent={
             <Muted style={{ textAlign: 'center', marginTop: space.xl }}>
               {req?.status === 'annulee'
@@ -444,7 +452,16 @@ export default function Conversation() {
               placeholder="Votre message"
               multiline
               maxLength={1000}
-              style={{ flex: 1, maxHeight: 120, paddingVertical: 10 }}
+              accessibilityLabel="Votre message"
+              // Web : Entrée envoie, Maj + Entrée va à la ligne
+              onKeyPress={(e) => {
+                const ev = e.nativeEvent as { key: string; shiftKey?: boolean };
+                if (Platform.OS === 'web' && ev.key === 'Enter' && !ev.shiftKey && text.trim()) {
+                  (e as unknown as { preventDefault?: () => void }).preventDefault?.();
+                  sendText();
+                }
+              }}
+              style={{ flex: 1, minHeight: 44, maxHeight: 120, paddingVertical: 10, textAlignVertical: 'center' }}
             />
             {text.trim() ? (
               <Button title="Envoyer" onPress={sendText} loading={sending} style={{ minHeight: 44 }} />
@@ -494,6 +511,9 @@ function StatusAction(props: {
 }) {
   const { req, isTraveler, hasMyPhoto } = props;
 
+  if (req.status === 'acceptee' && isTraveler && !req.meeting_confirmed) {
+    return <Muted>Une fois le rendez-vous confirmé, vous photographierez ici le contenu de l'enveloppe au moment de la remise.</Muted>;
+  }
   if (req.status === 'acceptee' && isTraveler) {
     return hasMyPhoto ? (
       <Button title="J'ai récupéré le document" onPress={props.onHandedOver} />

@@ -5,6 +5,7 @@ import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated'
 
 import { Skeleton } from '@/components/motion';
 import { HeroPage, Segmented } from '@/components/page-hero';
+import { RequestDetails } from '@/components/request-details';
 import { StatusTimeline } from '@/components/status-timeline';
 import { TrustLine } from '@/components/trust';
 import { Button, Card, Empty, ErrorText } from '@/components/ui';
@@ -176,9 +177,10 @@ export default function Demandes() {
                   </View>
                 </View>
 
-                <Text style={styles.desc} numberOfLines={2}>
-                  « {r.description} »
+                <Text style={styles.desc} numberOfLines={3}>
+                  {`«\u00A0${r.description}\u00A0»`}
                 </Text>
+                <RequestDetails r={r} />
 
                 <StatusTimeline req={r} />
                 {next ? <Text style={styles.next}>→ {next}</Text> : null}
@@ -213,6 +215,7 @@ export default function Demandes() {
 }
 
 const styles = StyleSheet.create({
+
   top: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
   route: { fontSize: 18, fontWeight: '900', color: colors.text, letterSpacing: -0.3 },
   sub: { fontSize: 13, color: colors.textMuted, fontWeight: '600', marginTop: 2 },

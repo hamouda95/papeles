@@ -618,3 +618,30 @@ if (has('europe_afrique')) {
   n === 1 ? ok('trajet Bruxelles → Dakar : alerte reçue') : fail(`notifications Dakar : ${n}`);
   await expectError('pays trop long refusé', () => as(C, `insert into trip_alerts (to_country) values (repeat('x', 80))`));
 }
+if (has('demande_complete')) {
+  console.log('  — demande complète —');
+  await db.exec(`update trips set created_at = created_at - interval '2 days'; update requests set created_at = created_at - interval '2 days'`);
+  const t = (await as(A, `insert into trips (traveler_id, from_city, from_country, to_city, to_country, travel_date, mode, capacity_pages)
+                          values ('${A}','Marseille','France','Alger','Algérie', current_date + 8, 'ferry', 10) returning id`)).rows[0].id;
+  const before = (await as(B, `select my_request_status from trip_search where id = '${t}'`)).rows[0].my_request_status;
+  before === null ? ok('recherche : aucune demande en cours') : fail(`statut avant : ${before}`);
+  await expectError('date limite passée refusée', () =>
+    as(B, `insert into requests (trip_id, sender_id, description, pages, deliver_by) values ('${t}','${B}','Acte de naissance',1, current_date - 1)`));
+  await as(B, `insert into requests (trip_id, sender_id, description, pages, recipient_name, final_city, deliver_by, message)
+               values ('${t}','${B}','Acte de naissance',2,'Samia (ma sœur)','Oran', current_date + 20, 'Merci, elle viendra à Alger, espèce de connard')`);
+  const st = (await as(B, `select my_request_status from trip_search where id = '${t}'`)).rows[0].my_request_status;
+  st === 'en_attente' ? ok('recherche : « Demande envoyée » sur le trajet') : fail(`statut : ${st}`);
+  const r = (await as(A, `select recipient_name, final_city, deliver_by, message from my_requests where trip_id = '${t}'`)).rows[0];
+  r.recipient_name === 'Samia (ma sœur)' && r.final_city === 'Oran' && r.deliver_by && r.message.includes('•••')
+    ? ok('le voyageur voit destinataire, ville finale, date limite et message (adouci)') : fail(JSON.stringify(r));
+  const t2 = (await as(A, `insert into trips (traveler_id, from_city, from_country, to_city, to_country, travel_date, mode)
+                           values ('${A}','Marseille','France','Oran','Algérie', current_date + 9, 'ferry') returning id`)).rows[0].id;
+  try {
+    await as(B, `insert into requests (trip_id, sender_id, description, pages, message) values ('${t2}','${B}','Diplôme',1,'je glisse 200 euros en espèces')`);
+    fail('argent dans le message accepté');
+  } catch (e) {
+    /documents papier/.test(e.message) ? ok('argent dans le message refusé par la modération') : fail(`autre erreur : ${e.message}`);
+  }
+  const other = (await as(C, `select my_request_status from trip_search where id = '${t}'`)).rows[0]?.my_request_status ?? null;
+  other === null ? ok('le statut d’un autre n’est pas visible') : fail(`fuite statut : ${other}`);
+}

@@ -33,6 +33,7 @@ export type TripSearchRow = Omit<Trip, 'flight_number' | 'status'> & {
   traveler_reviews?: number;
   traveler_deliveries?: number;
   traveler_since?: string;
+  my_request_status?: 'en_attente' | 'acceptee' | 'remise' | null;
 };
 
 export type Message = {
@@ -81,6 +82,11 @@ export type MyRequestRow = {
   last_message_at?: string | null;
   unread_count?: number;
   last_message?: string | null;
+  recipient_name?: string | null;
+  final_city?: string | null;
+  deliver_by?: string | null;
+  message?: string | null;
+  counterpart_since?: string;
 };
 
 export type TripAlert = {

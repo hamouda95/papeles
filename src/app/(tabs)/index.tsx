@@ -7,6 +7,8 @@ import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AlertCta } from '@/components/alert-cta';
+import { ALIASES, continentOf } from '@/lib/geo';
+import { findNearby, type NearbyGroup } from '@/lib/nearby';
 import { FilterPill, OptionSheet, type Option } from '@/components/filter-sheet';
 import { PlaceSearch, type Place } from '@/components/place-search';
 import { Appear, PressableScale, Skeleton } from '@/components/motion';
@@ -31,8 +33,19 @@ type Sheet = 'when' | 'mode' | null;
 // Lieux proposés dans les deux champs (Europe <-> Afrique, dans les deux sens)
 const ALL_PLACES: Place[] = [
   ...COUNTRIES.map((c): Place => ({ kind: 'country', name: c, country: c })),
-  ...CITIES.map((c): Place => ({ kind: 'city', name: c.name, country: c.country })),
+  ...CITIES.map((c): Place => ({ kind: 'city', name: c.name, country: c.country, aliases: ALIASES[c.name] })),
 ];
+
+// « Depuis l'Europe, l'arrivée est en Afrique » quand on tape une ville du même côté
+function sideHint(other: Place | null, field: 'départ' | 'arrivée') {
+  const side = continentOf(other?.country);
+  if (!side) return undefined;
+  const here = side === 'EU' ? 'l’Europe' : 'l’Afrique';
+  const there = side === 'EU' ? 'en Afrique' : 'en Europe';
+  return field === 'arrivée'
+    ? `Depuis ${here}, l'arrivée doit être ${there}. Touchez ⇅ pour inverser le sens.`
+    : `Pour aller vers ${here}, le départ doit être ${there}. Touchez ⇅ pour inverser le sens.`;
+}
 
 function greeting() {
   const h = new Date().getHours();
@@ -61,6 +74,7 @@ export default function Rechercher() {
   const [searching, setSearching] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [nearby, setNearby] = useState<NearbyGroup[]>([]);
   const latest = useRef(0);
 
   const search = useCallback(async () => {
@@ -84,6 +98,9 @@ export default function Rechercher() {
       if (ticket !== latest.current) return;
       if (error) setError(error.message);
       else setTrips((data ?? []) as TripSearchRow[]);
+      // Rien sur la route exacte : on cherche les trajets proches
+      const near = !error && !data?.length && (fromPlace || dest) ? await findNearby(fromPlace, dest) : [];
+      if (ticket === latest.current) setNearby(near);
     } catch (e) {
       if (ticket === latest.current) setError(e instanceof Error ? e.message : 'Recherche impossible');
     } finally {
@@ -92,7 +109,7 @@ export default function Rechercher() {
         setSearching(false);
       }
     }
-  }, [from, to, country, mode, verifiedOnly, within]);
+  }, [from, fromCountry, to, country, mode, verifiedOnly, within, fromPlace, dest]);
 
   // Relance à chaque retour sur l'onglet, à chaque filtre, et dès qu'un trajet change (en direct)
   useFocusEffect(
@@ -121,6 +138,13 @@ export default function Rechercher() {
     setMode(null);
     setVerifiedOnly(false);
   }
+
+  // Trajet déjà demandé : on montre la demande au lieu de rouvrir le formulaire
+  function openTrip(t: TripSearchRow) {
+    if (t.my_request_status) router.push({ pathname: '/demandes', params: { tab: 'envoyee' } });
+    else router.push({ pathname: '/demander/[tripId]', params: { tripId: t.id } });
+  }
+  const routeLabel = fromPlace && dest ? `${fromPlace.name} → ${dest.name}` : dest ? `la route vers ${dest.name}` : fromPlace ? `les départs de ${fromPlace.name}` : null;
 
   // Options des filtres
   const modeOptions: Option[] = MODES.map((m) => ({ key: m.value, label: `${m.emoji}  ${m.label}` }));
@@ -151,8 +175,8 @@ export default function Rechercher() {
         {/* Recherche façon Google Flights : on tape, les villes sont suggérées */}
         <View style={[styles.filters, { paddingHorizontal: gutter }]}>
           <View style={styles.searchCard}>
-            <PlaceSearch icon="🛫" placeholder="D'où part le document ?" places={otherSide(ALL_PLACES, dest)} value={fromPlace} onChange={setFromPlace} flagOf={flagOf} />
-            <PlaceSearch icon="🛬" placeholder="Où va-t-il ? (ville ou pays)" places={otherSide(ALL_PLACES, fromPlace)} value={dest} onChange={setDest} flagOf={flagOf} />
+            <PlaceSearch icon="🛫" placeholder="D'où part le document ?" places={otherSide(ALL_PLACES, dest)} allPlaces={ALL_PLACES} excludedHint={sideHint(dest, 'départ')} value={fromPlace} onChange={setFromPlace} flagOf={flagOf} />
+            <PlaceSearch icon="🛬" placeholder="Où va-t-il ? (ville ou pays)" places={otherSide(ALL_PLACES, fromPlace)} allPlaces={ALL_PLACES} excludedHint={sideHint(fromPlace, 'arrivée')} value={dest} onChange={setDest} flagOf={flagOf} />
             {/* Inverser le sens, comme sur Google Flights */}
             <PressableScale
               onPress={() => {
@@ -210,9 +234,25 @@ export default function Rechercher() {
           ) : trips.length === 0 ? (
             <Animated.View entering={FadeIn} style={{ gap: space.md }}>
               <Empty
-                title="Aucun voyageur pour ces filtres"
-                hint={activeCount ? 'Élargissez les filtres : la liste se met aussi à jour toute seule.' : 'Revenez bientôt : la liste se met à jour toute seule.'}
+                title={routeLabel ? `Personne sur ${routeLabel} pour l'instant` : 'Aucun voyageur pour ces filtres'}
+                hint={
+                  nearby.length
+                    ? 'Ces voyageurs partent tout près : vous pourriez leur remettre l’enveloppe.'
+                    : within || mode || verifiedOnly
+                      ? 'Retirez un filtre (dates, transport, vérifiés) pour voir plus de trajets.'
+                      : 'Créez une alerte : on vous prévient dès qu’un voyageur publie ce trajet.'
+                }
               />
+              {nearby.map((g) => (
+                <View key={g.reason} style={{ gap: space.xs }}>
+                  <Text style={styles.nearbyTitle}>{g.reason}</Text>
+                  <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
+                    {g.trips.map((t, i) => (
+                      <TripRow key={t.id} trip={t} last={i === g.trips.length - 1} onPress={() => openTrip(t)} />
+                    ))}
+                  </Card>
+                </View>
+              ))}
               <AlertCta from={fromPlace} dest={dest} />
               {activeCount ? <Button title="Voir tous les trajets" variant="secondary" onPress={resetFilters} /> : null}
             </Animated.View>
@@ -220,12 +260,7 @@ export default function Rechercher() {
             <Appear>
               <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
                 {trips.map((t, i) => (
-                  <TripRow
-                    key={t.id}
-                    trip={t}
-                    last={i === trips.length - 1}
-                    onPress={() => router.push({ pathname: '/demander/[tripId]', params: { tripId: t.id } })}
-                  />
+                  <TripRow key={t.id} trip={t} last={i === trips.length - 1} onPress={() => openTrip(t)} />
                 ))}
               </Card>
             </Appear>
@@ -260,6 +295,7 @@ export default function Rechercher() {
 
 const styles = StyleSheet.create({
   hero: { paddingHorizontal: space.lg, paddingBottom: space.xl + space.lg, gap: 2 },
+  nearbyTitle: { fontSize: 13, fontWeight: '800', color: colors.textMuted, textTransform: 'uppercase', letterSpacing: 0.3, marginTop: space.xs },
   swap: {
     position: 'absolute',
     right: space.md + space.md,

@@ -7,7 +7,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { colors, radius, space } from '@/constants/theme';
 
-export type Place = { kind: 'city' | 'country'; name: string; country: string };
+export type Place = { kind: 'city' | 'country'; name: string; country: string; aliases?: string[] };
 
 const fold = (s: string) =>
   s
@@ -20,6 +20,8 @@ type Props = {
   icon: string;
   placeholder: string;
   places: Place[];
+  allPlaces?: Place[]; // tous les lieux, pour expliquer pourquoi une ville tapée n'est pas proposée
+  excludedHint?: string;
   value: Place | null;
   onChange: (p: Place | null) => void;
   flagOf: (country: string) => string;
@@ -30,6 +32,8 @@ const PRIORITY = [
   'France', 'Algérie', 'Maroc', 'Tunisie', 'Belgique', 'Espagne', 'Italie', 'Sénégal', "Côte d'Ivoire",
   'Allemagne', 'Suisse', 'Royaume-Uni', 'Mali', 'Cameroun', 'Égypte',
   'Paris', 'Lyon', 'Marseille', 'Alger', 'Oran', 'Tunis', 'Casablanca', 'Dakar', 'Abidjan', 'Bruxelles',
+  'Madrid', 'Barcelone', 'Milan', 'Rome', 'Londres', 'Genève', 'Montréal', 'Francfort', 'Berlin', 'Amsterdam',
+  'Toulouse', 'Nice', 'Lille', 'Bordeaux', 'Constantine', 'Sfax', 'Sousse', 'Rabat', 'Marrakech', 'Tanger', 'Bamako',
 ];
 const rank = (p: Place) => {
   const i = PRIORITY.indexOf(p.name);
@@ -38,7 +42,7 @@ const rank = (p: Place) => {
   return j >= 0 ? 100 + j : 1000;
 };
 
-export function PlaceSearch({ icon, placeholder, places, value, onChange, flagOf }: Props) {
+export function PlaceSearch({ icon, placeholder, places, allPlaces, excludedHint, value, onChange, flagOf }: Props) {
   const [text, setText] = useState('');
   const [open, setOpen] = useState(false);
   const input = useRef<ComponentRef<typeof TextInput>>(null);
@@ -51,7 +55,9 @@ export function PlaceSearch({ icon, placeholder, places, value, onChange, flagOf
         const country = fold(p.country);
         let score = -1;
         if (!q) score = p.kind === 'country' ? 3 : 1;
-        else if (name.startsWith(q)) score = p.kind === 'country' ? 5 : 4;
+        else if (name === q) score = 6;
+        else if (name.startsWith(q)) score = 4; // pays et villes à égalité : la popularité tranche (Madrid avant Madagascar)
+        else if (p.aliases?.some((a) => fold(a).startsWith(q))) score = 3; // « tlemsen », « تلمسان », « Casa »
         else if (name.includes(q)) score = 2;
         else if (p.kind === 'city' && country.startsWith(q)) score = 1;
         return { p, score };
@@ -135,7 +141,11 @@ export function PlaceSearch({ icon, placeholder, places, value, onChange, flagOf
         </Animated.View>
       ) : open && text ? (
         <View style={styles.list}>
-          <Text style={[styles.sugHint, { padding: space.md }]}>Aucune ville ne correspond à « {text} »</Text>
+          <Text style={[styles.sugHint, { padding: space.md }]} accessibilityLiveRegion="polite">
+            {excludedHint && allPlaces?.some((p) => [p.name, ...(p.aliases ?? [])].some((n) => fold(n).startsWith(fold(text))))
+              ? excludedHint
+              : `Aucune ville ne correspond à «\u00A0${text}\u00A0». Vérifiez l'orthographe ou tapez le pays.`}
+          </Text>
         </View>
       ) : null}
     </View>

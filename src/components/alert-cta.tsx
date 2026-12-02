@@ -7,7 +7,8 @@ import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { haptic, PressableScale } from '@/components/motion';
 import type { Place } from '@/components/place-search';
 import { colors, radius, space } from '@/constants/theme';
-import { alertLabel, createAlert, type AlertCountry, type NewAlert } from '@/lib/alerts';
+import { alertLabel, createAlert, listAlerts, type AlertCountry, type NewAlert } from '@/lib/alerts';
+import type { TripAlert } from '@/lib/types';
 import { isKnownCountry } from '@/lib/geo';
 import { toast } from '@/lib/confirm';
 
@@ -18,11 +19,13 @@ export function AlertCta({ from, dest, compact }: Props) {
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Nouvelle recherche → nouveau bouton
+  // Nouvelle recherche → nouveau bouton ; « Alerte active » si elle existe déjà
   const key = `${from?.name ?? ''}|${dest?.name ?? ''}`;
+  const [existing, setExisting] = useState<TripAlert[]>([]);
   useEffect(() => {
     setDone(false);
     setError(null);
+    listAlerts().then(setExisting);
   }, [key]);
 
   const valid = (c?: string): AlertCountry | null => (c && isKnownCountry(c) ? c : null);
@@ -51,6 +54,17 @@ export function AlertCta({ from, dest, compact }: Props) {
     toast('Alerte créée 🔔');
   }
 
+  const active =
+    done ||
+    (!!alert &&
+      existing.some(
+        (a) =>
+          (a.from_country ?? null) === alert.from_country &&
+          (a.from_city ?? null) === alert.from_city &&
+          (a.to_city ?? null) === alert.to_city &&
+          a.to_country === alert.to_country,
+      ));
+
   if (!alert) {
     return (
       <View style={[styles.box, compact && styles.compact]}>
@@ -62,7 +76,7 @@ export function AlertCta({ from, dest, compact }: Props) {
 
   return (
     <Animated.View entering={FadeIn} style={[styles.box, compact && styles.compact]}>
-      {done ? (
+      {active ? (
         <Animated.Text entering={ZoomIn.springify()} style={styles.icon}>
           ✅
         </Animated.Text>
@@ -71,13 +85,13 @@ export function AlertCta({ from, dest, compact }: Props) {
       )}
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={styles.title} numberOfLines={2}>
-          {done ? 'Vous serez prévenu' : 'Alerte nouveau départ'}
+          {active ? 'Alerte active : on vous prévient' : 'Alerte nouveau départ'}
         </Text>
         <Text style={styles.hint} numberOfLines={2}>
           {error ?? alertLabel(alert)}
         </Text>
       </View>
-      {done ? null : (
+      {active ? null : (
         <PressableScale onPress={create} disabled={busy} accessibilityRole="button" accessibilityLabel={`Me prévenir : ${alertLabel(alert)}`} style={styles.btn}>
           {busy ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.btnText}>Me prévenir</Text>}
         </PressableScale>

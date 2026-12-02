@@ -9,7 +9,7 @@ export type AlertCountry = string;
 export type NewAlert = { from_country: AlertCountry | null; from_city: string | null; to_city: string | null; to_country: AlertCountry };
 
 export function alertLabel(a: Pick<TripAlert, 'from_city' | 'to_city' | 'to_country'> & { from_country?: string | null }) {
-  const to = a.to_city ?? `tout le pays (${a.to_country})`;
+  const to = a.to_city ?? `${a.to_country} (toutes les villes)`;
   const from = a.from_city ?? a.from_country;
   return from ? `${from} → ${to}` : `Vers ${to}`;
 }

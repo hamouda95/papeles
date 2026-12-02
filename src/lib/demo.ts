@@ -63,7 +63,7 @@ const db: Record<string, Row[]> = {
     { id: 'n1', user_id: ME, kind: 'demande_recue', request_id: 'r1', title: '📩 Nouvelle demande de S. M.', body: 'Acte de naissance pour ma mère (2 p.) · Paris → Oran', created_at: ago(40), read_at: null },
   ],
   messages: [
-    { id: 'm1', request_id: 'r2', author_id: ME, body: 'Bonjour Karim, merci d’avoir accepté ! Vous êtes à Marseille quand ?', photo_path: null, is_system: false, created_at: ago(60 * 19) },
+    { id: 'm1', request_id: 'r2', author_id: ME, body: 'Bonjour, merci d’avoir accepté ! Vous êtes à Marseille quand ?', photo_path: null, is_system: false, created_at: ago(60 * 19) },
     { id: 'm2', request_id: 'r2', author_id: 'u2', body: 'Bonjour ! J’y suis la veille du départ. Gare Saint-Charles, 18 h, ça vous va ?', photo_path: null, is_system: false, created_at: ago(60 * 18) },
     { id: 'm3', request_id: 'r2', author_id: ME, body: 'Parfait, je viendrai avec l’enveloppe ouverte comme prévu.', photo_path: null, is_system: false, created_at: ago(60 * 18 - 5) },
     { id: 'm4', request_id: 'r2', author_id: 'u2', body: 'Super, à demain alors 🙂', photo_path: null, is_system: false, created_at: ago(35) },
@@ -84,6 +84,11 @@ function preview(m: Row | undefined) {
   return null;
 }
 
+const ACTIVE = ['en_attente', 'acceptee', 'remise'];
+
+// Démo : la vraie base refuse aussi argent, médicaments, etc. (modération)
+const FORBIDDEN = /(esp[eè]ces|euros?\b|€|argent|m[ée]dicament|bijou|cigarette|drogue)/i;
+
 function tripSearch(): Row[] {
   const today = iso(0);
   return db.trips
@@ -94,6 +99,7 @@ function tripSearch(): Row[] {
       return {
         ...rest, traveler_initials: initials(p), traveler_verified: p.verified, is_mine: traveler_id === ME,
         traveler_rating: ratingOf(p), traveler_reviews: p.rating_count, traveler_deliveries: p.deliveries, traveler_since: p.created_at,
+        my_request_status: db.requests.find((r) => r.trip_id === rest.id && r.sender_id === ME && ACTIVE.includes(r.status))?.status ?? null,
       };
     });
 }
@@ -127,6 +133,11 @@ function myRequests(): Row[] {
       last_message_at: last?.created_at ?? null,
       last_message: preview(last),
       unread_count: db.notifications.filter((n) => n.user_id === ME && n.request_id === r.id && n.kind === 'message' && !n.read_at).length,
+      recipient_name: r.recipient_name ?? null,
+      final_city: r.final_city ?? null,
+      deliver_by: r.deliver_by ?? null,
+      message: r.message ?? null,
+      counterpart_since: cp.created_at,
     }];
   });
 }
@@ -162,11 +173,11 @@ function pushNotification(kind: string, requestId: string | null, title: string,
   emit('notifications', n);
 }
 
-const AUTO_REPLIES = [
-  'D’accord, c’est noté 👍',
-  'Pas de souci, à bientôt !',
-  'Merci, je vous préviens dès que je suis arrivé.',
-];
+// Réponses cohérentes avec le rôle de celui qui répond
+const AUTO_REPLIES = {
+  voyageur: ['D’accord, c’est noté.', 'Pas de souci, à bientôt !', 'Merci, je vous préviens dès que je suis arrivé.'],
+  expediteur: ['D’accord, c’est noté.', 'Pas de souci, à bientôt !', 'Merci beaucoup, j’y serai à l’heure.'],
+};
 
 function addMessage(row: Row) {
   db.messages.push(row);
@@ -179,11 +190,16 @@ function addMessage(row: Row) {
     setTimeout(() => {
       const reply = {
         id: uid(), request_id: row.request_id, author_id: other, photo_path: null, is_system: false,
-        body: AUTO_REPLIES[Math.floor(Math.random() * AUTO_REPLIES.length)], created_at: new Date().toISOString(),
+        body: (() => {
+          const list = other === t.traveler_id ? AUTO_REPLIES.voyageur : AUTO_REPLIES.expediteur;
+          return list[Math.floor(Math.random() * list.length)];
+        })(),
+        created_at: new Date().toISOString(),
       };
       db.messages.push(reply);
       emit('messages', reply);
-      const name = `${profile(other).first_name} ${profile(other).last_name[0]}.`;
+      const revealed = !!r.meeting_confirmed || ['remise', 'livree'].includes(r.status);
+      const name = revealed ? `${profile(other).first_name} ${profile(other).last_name[0]}.` : initials(profile(other));
       pushNotification('message', row.request_id, `💬 ${name}`, reply.body);
     }, 2500);
   }
@@ -255,8 +271,11 @@ class Query implements PromiseLike<Result> {
       return { data: row, error: null };
     }
     if (this.table === 'requests') {
-      if (db.requests.some((r) => r.trip_id === this.payload.trip_id && r.sender_id === ME)) {
+      if (db.requests.some((r) => r.trip_id === this.payload.trip_id && r.sender_id === ME && ACTIVE.includes(r.status))) {
         return { data: null, error: { message: 'Doublon', code: '23505' } };
+      }
+      if (FORBIDDEN.test(`${this.payload.description ?? ''} ${this.payload.message ?? ''}`)) {
+        return { data: null, error: { message: 'Papeles transporte uniquement des documents papier (actes, procurations, diplômes, dossiers…).' } };
       }
       const row: Row = { id: uid(), status: 'en_attente', created_at: now, updated_at: now, ...this.payload, sender_id: ME };
       db.requests.push(row);
@@ -267,7 +286,7 @@ class Query implements PromiseLike<Result> {
         row.updated_at = new Date().toISOString();
         const t = db.trips.find((x) => x.id === row.trip_id)!;
         const p = profile(t.traveler_id);
-        pushNotification('demande_acceptee', row.id, `✅ ${p.first_name} ${p.last_name[0]}. accepte votre demande`, `Fixez le lieu de rendez-vous dans la conversation. ${t.from_city} → ${t.to_city}`);
+        pushNotification('demande_acceptee', row.id, `✅ ${initials(p)} accepte votre demande`, `Fixez le lieu de rendez-vous dans la conversation. ${t.from_city} → ${t.to_city}`);
       }, 6000);
       return { data: row, error: null };
     }

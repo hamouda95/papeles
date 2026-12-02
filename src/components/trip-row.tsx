@@ -36,7 +36,7 @@ export function TripRow({ trip, onPress, last }: { trip: TripSearchRow; onPress:
       onPress={onPress}
       scaleTo={0.985}
       accessibilityRole="button"
-      accessibilityLabel={`${trip.from_city} vers ${trip.to_city}, ${d.weekday} ${d.day} ${d.month}, voyageur ${trip.traveler_initials}${trip.traveler_verified ? ', vérifié' : ''}. Demander`}
+      accessibilityLabel={`${trip.from_city} vers ${trip.to_city}, ${d.weekday} ${d.day} ${d.month}, voyageur ${trip.traveler_initials}${trip.traveler_verified ? ', vérifié' : ''}. ${trip.my_request_status ? 'Demande déjà envoyée' : 'Demander'}`}
       style={[styles.row, !last && styles.separator]}>
       <View style={[styles.date, d.soon ? { backgroundColor: colors.accentSoft } : null]}>
         <Text style={[styles.weekday, d.soon ? { color: colors.accent } : null]}>{d.soon ?? d.weekday}</Text>
@@ -56,9 +56,15 @@ export function TripRow({ trip, onPress, last }: { trip: TripSearchRow; onPress:
         </View>
         <TrustLine rating={trip.traveler_rating} reviews={trip.traveler_reviews} deliveries={trip.traveler_deliveries} />
       </View>
-      <View style={styles.cta}>
-        <Text style={styles.ctaText}>Demander</Text>
-      </View>
+      {trip.my_request_status ? (
+        <View style={[styles.cta, styles.ctaSent]}>
+          <Text style={[styles.ctaText, { color: colors.primary }]}>Envoyée ✓</Text>
+        </View>
+      ) : (
+        <View style={styles.cta}>
+          <Text style={styles.ctaText}>Demander</Text>
+        </View>
+      )}
     </PressableScale>
   );
 }
@@ -82,4 +88,5 @@ const styles = StyleSheet.create({
   verified: { fontSize: 12, fontWeight: '800', color: colors.success },
   cta: { backgroundColor: colors.primary, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 8 },
   ctaText: { color: '#fff', fontWeight: '800', fontSize: 13 },
+  ctaSent: { backgroundColor: colors.primarySoft },
 });

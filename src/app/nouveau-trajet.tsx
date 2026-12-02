@@ -15,10 +15,11 @@ import { toast } from '@/lib/confirm';
 import { CITIES as ALL_CITIES, MODES, otherSide, formatDate, formatDateLong, formatTime, toIsoDate } from '@/lib/places';
 import { supabase } from '@/lib/supabase';
 import type { TravelMode } from '@/lib/types';
+import { ALIASES } from '@/lib/geo';
 import { useGutter } from '@/lib/layout';
 
 // Europe <-> Afrique, dans les deux sens (villes seulement)
-const CITIES: Place[] = ALL_CITIES.map((c) => ({ kind: 'city', name: c.name, country: c.country }));
+const CITIES: Place[] = ALL_CITIES.map((c): Place => ({ kind: 'city', name: c.name, country: c.country, aliases: ALIASES[c.name] }));
 // Heures proposées : toutes les 30 min
 const TIMES = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
 

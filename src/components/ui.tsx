@@ -131,7 +131,11 @@ export function Badge({ label, tone = 'neutral' }: { label: string; tone?: 'neut
 
 export function ErrorText({ message }: { message?: string | null }) {
   if (!message) return null;
-  return <Text style={styles.error}>{message}</Text>;
+  return (
+    <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite">
+      {message}
+    </Text>
+  );
 }
 
 export function Empty({ title, hint }: { title: string; hint?: string }) {

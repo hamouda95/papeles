@@ -44,7 +44,7 @@ export function TripRow({ trip, onPress, last }: { trip: TripSearchRow; onPress:
         <Text style={styles.month}>{d.month}</Text>
       </View>
       <View style={{ flex: 1, gap: 3 }}>
-        <Text style={styles.route} numberOfLines={1}>
+        <Text style={styles.route} numberOfLines={2}>
           {trip.from_city} → {trip.to_city} {flagOf(trip.to_country)}
         </Text>
         <View style={styles.metaLine}>

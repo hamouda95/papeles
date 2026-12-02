@@ -10,6 +10,7 @@ import { Badge, Button, Card, Label, Muted } from '@/components/ui';
 import { APP_NAME, SLOGAN } from '@/constants/brand';
 import { colors, space } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
+import { confirmAction } from '@/lib/confirm';
 import { supabase } from '@/lib/supabase';
 import type { MyStats } from '@/lib/types';
 
@@ -36,7 +37,9 @@ export default function Profil() {
               alignItems: 'center',
               justifyContent: 'center',
             }}>
-            <Text style={{ fontSize: 18, fontWeight: '700', color: colors.primary }}>{profile?.initials?.replace(/[.\s]/g, '')}</Text>
+            <Text style={{ fontSize: 18, fontWeight: '700', color: colors.primary }} accessibilityElementsHidden importantForAccessibility="no">
+              {profile?.initials?.replace(/[.\s]/g, '')}
+            </Text>
           </View>
           <View style={{ gap: space.xs, flex: 1 }}>
             <Text style={{ fontSize: 18, fontWeight: '700', color: colors.text }}>
@@ -83,7 +86,8 @@ export default function Profil() {
 
       <Card>
         <Label>Un problème ?</Label>
-        <Muted>Un voyageur ne vient pas, un document perdu, un comportement gênant : écrivez-nous, nous répondons vite.</Muted>
+        <Muted>Un voyageur ne vient pas, un document perdu, un comportement gênant : voyez « Que faire si… » ou écrivez-nous.</Muted>
+        <Button title="Règles, douane et « Que faire si… »" variant="secondary" onPress={() => router.push('/regles')} />
         <Button
           title="✉️ Contacter l'équipe"
           variant="secondary"
@@ -97,7 +101,12 @@ export default function Profil() {
         />
       </Card>
 
-      <Button title="Se déconnecter" variant="secondary" onPress={signOut} />
+      <Button title="Vos données et votre vie privée" variant="secondary" onPress={() => router.push('/donnees')} />
+      <Button
+        title="Se déconnecter"
+        variant="secondary"
+        onPress={() => confirmAction('Se déconnecter ?', 'Vous ne recevrez plus de notifications sur cet appareil.', signOut, 'Se déconnecter')}
+      />
 
       <Muted style={{ textAlign: 'center' }}>
         {APP_NAME} · {SLOGAN}

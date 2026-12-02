@@ -47,7 +47,7 @@ export function NotificationSettings() {
           <Muted>Notifications du téléphone indisponibles pour le moment.</Muted>
         ) : null
       ) : (
-        <Muted>Sur ordinateur, vous êtes prévenu par e-mail. Installez l'app sur votre téléphone pour les notifications.</Muted>
+        <Muted>Dans le navigateur, les alertes arrivent par e-mail. Installez l'app Android pour recevoir aussi les notifications.</Muted>
       )}
       {email !== null ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>

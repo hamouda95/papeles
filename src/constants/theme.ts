@@ -1,7 +1,7 @@
 export const colors = {
   primary: '#0F6E68',
   primarySoft: '#E3F1EF',
-  accent: '#C8742B',
+  accent: '#A3581A', // 5,3:1 sur blanc (WCAG AA)
   accentSoft: '#FBEFE2',
   text: '#16201F',
   textMuted: '#5E6B69',
@@ -38,4 +38,4 @@ export const shadow = {
 };
 
 // Dégradé de l'en-tête (accueil)
-export const gradient = ['#0F6E68', '#14918A', '#1FB3A3'] as const;
+export const gradient = ['#0F6E68', '#107B73', '#138276'] as const; // texte blanc ≥ 4,7:1 partout

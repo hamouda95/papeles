@@ -85,6 +85,7 @@ export function ConfirmHost() {
           exiting={FadeOut.duration(200)}
           pointerEvents="none"
           style={styles.toast}
+          role="status"
           accessibilityLiveRegion="polite">
           <Text style={styles.toastText}>{toastText.text}</Text>
         </Animated.View>

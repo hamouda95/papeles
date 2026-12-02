@@ -24,6 +24,7 @@ import { formatMeeting, MeetingCard } from '@/components/meeting-card';
 import { PressableScale } from '@/components/motion';
 import { ReviewCard } from '@/components/review-card';
 import { SafetyMenu, SafetyMenuButton } from '@/components/safety-menu';
+import { MemberSheet } from '@/components/member-sheet';
 import { MemberCard } from '@/components/trust';
 import { RequestDetails } from '@/components/request-details';
 import { MessagePhoto } from '@/components/message-photo';
@@ -51,6 +52,7 @@ export default function Conversation() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
+  const [memberOpen, setMemberOpen] = useState(false);
   const listRef = useRef<FlatList<Message>>(null);
   const { version, markRequestRead, setActiveRequest } = useNotifications();
 
@@ -318,6 +320,7 @@ export default function Conversation() {
         }}
       />
       {req ? <SafetyMenu req={req} visible={menu} onClose={() => setMenu(false)} onChanged={loadRequest} /> : null}
+      {memberOpen ? <MemberSheet requestId={requestId} visible onClose={() => setMemberOpen(false)} /> : null}
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -348,14 +351,21 @@ export default function Conversation() {
               {expanded ? (
                 <Animated.View entering={FadeInDown.springify().damping(18)}>
                   <ScrollView style={{ maxHeight: height * 0.45 }} contentContainerStyle={{ gap: space.sm, paddingTop: space.sm }} nestedScrollEnabled>
-                    <MemberCard
-                      role={isTraveler ? 'Expéditeur' : 'Voyageur'}
-                      name={req.counterpart_name}
-                      verified={req.counterpart_verified}
-                      rating={req.counterpart_rating}
-                      reviews={req.counterpart_reviews}
-                      deliveries={req.counterpart_deliveries}
-                    />
+                    <PressableScale
+                      onPress={() => setMemberOpen(true)}
+                      scaleTo={0.98}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Voir la fiche de ${req.counterpart_name}`}>
+                      <MemberCard
+                        role={isTraveler ? 'Expéditeur · voir la fiche ›' : 'Voyageur · voir la fiche ›'}
+                        name={req.counterpart_name}
+                        verified={req.counterpart_verified}
+                        rating={req.counterpart_rating}
+                        reviews={req.counterpart_reviews}
+                        deliveries={req.counterpart_deliveries}
+                        since={req.counterpart_since}
+                      />
+                    </PressableScale>
                     {!req.meeting_confirmed && !['remise', 'livree'].includes(req.status) ? (
                       <Muted>Vous ne voyez que les initiales : les prénoms apparaissent une fois le rendez-vous confirmé.</Muted>
                     ) : null}
@@ -407,7 +417,7 @@ export default function Conversation() {
           }
           renderItem={({ item }) => (
             <Animated.View entering={FadeIn.duration(250)}>
-              <Bubble message={item} mine={item.author_id === myId} />
+              <Bubble message={item} mine={item.author_id === myId} who={req?.counterpart_name ?? 'Votre interlocuteur'} />
             </Animated.View>
           )}
         />
@@ -449,7 +459,7 @@ export default function Conversation() {
             <Input
               value={text}
               onChangeText={setText}
-              placeholder="Votre message"
+              placeholder={req?.meeting_confirmed ? "Votre message" : "Votre message (numéros masqués avant le RDV)"}
               multiline
               maxLength={1000}
               accessibilityLabel="Votre message"
@@ -541,7 +551,7 @@ function StatusAction(props: {
   return null;
 }
 
-function Bubble({ message, mine }: { message: Message; mine: boolean }) {
+function Bubble({ message, mine, who }: { message: Message; mine: boolean; who: string }) {
   if (message.is_system) {
     return <Muted style={{ textAlign: 'center', fontStyle: 'italic', marginVertical: space.xs }}>{message.body}</Muted>;
   }
@@ -568,9 +578,16 @@ function Bubble({ message, mine }: { message: Message; mine: boolean }) {
       {message.attachment_type === 'pdf' && !message.attachment_deleted_at ? <PdfBubble message={message} mine={mine} /> : null}
       {message.attachment_type === 'audio' && !message.attachment_deleted_at ? <AudioBubble message={message} mine={mine} /> : null}
       {message.body ? (
-        <Text style={{ color: mine ? '#fff' : colors.text, fontSize: 16, paddingHorizontal: space.xs }}>{message.body}</Text>
+        <Text
+          style={{ color: mine ? '#fff' : colors.text, fontSize: 16, paddingHorizontal: space.xs }}
+          accessibilityLabel={`${mine ? 'Vous' : who} : ${message.body}, à ${time}`}>
+          {message.body}
+        </Text>
       ) : null}
-      <Text style={{ color: mine ? '#D7ECE9' : colors.textMuted, fontSize: 11, alignSelf: 'flex-end', paddingHorizontal: space.xs }}>
+      <Text
+        style={{ color: mine ? '#D7ECE9' : colors.textMuted, fontSize: 11, alignSelf: 'flex-end', paddingHorizontal: space.xs }}
+        importantForAccessibility={message.body ? 'no' : 'auto'}
+        accessibilityElementsHidden={!!message.body}>
         {time}
       </Text>
     </View>

@@ -3,9 +3,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated';
 
-import { Skeleton } from '@/components/motion';
+import { PressableScale, Skeleton } from '@/components/motion';
 import { HeroPage, Segmented } from '@/components/page-hero';
 import { RequestDetails } from '@/components/request-details';
+import { MemberSheet } from '@/components/member-sheet';
 import { StatusTimeline } from '@/components/status-timeline';
 import { TrustLine } from '@/components/trust';
 import { Button, Card, Empty, ErrorText } from '@/components/ui';
@@ -45,6 +46,7 @@ export default function Demandes() {
   const [rows, setRows] = useState<MyRequestRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [memberFor, setMemberFor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { version, markAllRead } = useNotifications();
 
@@ -108,6 +110,7 @@ export default function Demandes() {
     <HeroPage
       title="Demandes"
       subtitle={pendingReceived ? `${pendingReceived} demande${pendingReceived > 1 ? 's' : ''} à traiter` : 'Suivez chaque document, étape par étape'}>
+      {memberFor ? <MemberSheet requestId={memberFor} visible onClose={() => setMemberFor(null)} /> : null}
       <Segmented
         options={[
           { key: 'recue', label: 'Reçues', count: pendingReceived },
@@ -163,8 +166,13 @@ export default function Demandes() {
                   ) : null}
                 </View>
 
-                <View style={styles.person}>
-                  <View style={styles.mono}>
+                <PressableScale
+                  onPress={() => setMemberFor(r.id)}
+                  scaleTo={0.98}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Voir la fiche de ${r.counterpart_name}`}
+                  style={styles.person}>
+                  <View style={styles.mono} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
                     <Text style={styles.monoText}>{r.counterpart_name.replace(/[^A-Za-zÀ-ÿ ]/g, '').split(' ').map((w) => w[0]).join('').slice(0, 2)}</Text>
                   </View>
                   <View style={{ flex: 1, gap: 1 }}>
@@ -175,7 +183,8 @@ export default function Demandes() {
                     </Text>
                     <TrustLine rating={r.counterpart_rating} reviews={r.counterpart_reviews} deliveries={r.counterpart_deliveries} />
                   </View>
-                </View>
+                  <Text style={styles.seeCard}>Fiche ›</Text>
+                </PressableScale>
 
                 <Text style={styles.desc} numberOfLines={3}>
                   {`«\u00A0${r.description}\u00A0»`}
@@ -215,6 +224,7 @@ export default function Demandes() {
 }
 
 const styles = StyleSheet.create({
+  seeCard: { fontSize: 13, fontWeight: '800', color: colors.primary, paddingVertical: space.sm },
 
   top: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
   route: { fontSize: 18, fontWeight: '900', color: colors.text, letterSpacing: -0.3 },

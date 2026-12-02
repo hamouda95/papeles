@@ -291,7 +291,14 @@ class Query implements PromiseLike<Result> {
       return { data: row, error: null };
     }
     if (this.table === 'messages') {
-      const row = { id: uid(), is_system: false, body: null, photo_path: null, created_at: now, ...this.payload, author_id: ME };
+      const row: Row = { id: uid(), is_system: false, body: null, photo_path: null, created_at: now, ...this.payload, author_id: ME };
+      // Comme la vraie base : coordonnées masquées avant le rendez-vous confirmé
+      const req = db.requests.find((x) => x.id === row.request_id);
+      if (row.body && !req?.meeting_confirmed) {
+        row.body = row.body
+          .replace(/(\+|00)?\d[\d .\-()]{6,}\d/g, '[numéro masqué]')
+          .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[e-mail masqué]');
+      }
       addMessage(row);
       return { data: { ...row }, error: null };
     }
@@ -331,6 +338,25 @@ class Query implements PromiseLike<Result> {
 function rpc(name: string, args: Row): Promise<Result> {
   const fail = (message: string) => ({ data: null, error: { message } });
   const res = (() => {
+    if (name === 'member_card') {
+      const r = db.requests.find((x) => x.id === args.p_request_id);
+      if (!r) return { data: null, error: { message: 'Action impossible' } };
+      const t = db.trips.find((x) => x.id === r.trip_id)!;
+      const p = profile(r.sender_id === ME ? t.traveler_id : r.sender_id);
+      const revealed = !!r.meeting_confirmed || ['remise', 'livree'].includes(r.status);
+      const samples = ['Très ponctuel, document arrivé en parfait état.', 'Sérieux et rassurant, je recommande.', null, 'Merci encore pour le service !'];
+      return {
+        data: [{
+          name: revealed ? `${p.first_name} ${p.last_name[0]}.` : initials(p), verified: p.verified, member_since: p.created_at,
+          rating: ratingOf(p), reviews: p.rating_count, deliveries: p.deliveries,
+          sent: db.requests.filter((q) => q.sender_id === p.id && q.status === 'livree').length,
+          recent_reviews: Array.from({ length: Math.min(3, p.rating_count) }, (_, i) => ({
+            rating: i === 1 && p.rating_sum / p.rating_count < 4.8 ? 4 : 5, comment: samples[i % samples.length], at: ago(60 * 24 * (20 + i * 35)),
+          })),
+        }],
+        error: null,
+      };
+    }
     if (name === 'my_stats') {
       const p = profile(ME);
       return { data: [{ rating: ratingOf(p), reviews: p.rating_count, deliveries: p.deliveries, member_since: p.created_at }], error: null };

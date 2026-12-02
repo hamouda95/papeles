@@ -117,7 +117,7 @@ export function PlaceSearch({ icon, placeholder, places, allPlaces, excludedHint
           accessibilityLabel={placeholder}
         />
         {value && !open ? (
-          <Pressable onPress={() => onChange(null)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Effacer">
+          <Pressable onPress={() => onChange(null)} hitSlop={14} accessibilityRole="button" accessibilityLabel={`Effacer ${placeholder}`}>
             <Text style={styles.clear}>✕</Text>
           </Pressable>
         ) : null}

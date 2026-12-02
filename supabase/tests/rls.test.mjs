@@ -645,3 +645,31 @@ if (has('demande_complete')) {
   const other = (await as(C, `select my_request_status from trip_search where id = '${t}'`)).rows[0]?.my_request_status ?? null;
   other === null ? ok('le statut d’un autre n’est pas visible') : fail(`fuite statut : ${other}`);
 }
+if (has('confiance_donnees')) {
+  console.log('  — confiance et données —');
+  await db.exec(`update trips set created_at = created_at - interval '2 days'; update requests set created_at = created_at - interval '2 days'; update messages set created_at = created_at - interval '5 minutes'`);
+  const t = (await as(A, `insert into trips (traveler_id, from_city, from_country, to_city, to_country, travel_date, mode, capacity_pages)
+                          values ('${A}','Nice','France','Tunis','Tunisie', current_date + 12, 'avion', 10) returning id`)).rows[0].id;
+  await as(B, `insert into requests (trip_id, sender_id, description, pages, recipient_name) values ('${t}','${B}','Procuration',1,'Mounir')`);
+  const rq = (await as(B, `select id from my_requests where trip_id = '${t}'`)).rows[0].id;
+  const card = (await as(A, `select * from member_card('${rq}')`)).rows[0];
+  /^[A-Z]\. [A-Z]\.$/.test(card.name) && Array.isArray(card.recent_reviews) && card.member_since
+    ? ok('fiche membre : initiales, ancienneté, avis') : fail(JSON.stringify(card));
+  await expectError('fiche membre refusée à un tiers', () => as(C, `select * from member_card('${rq}')`));
+  await as(A, `select respond_request('${rq}', true)`);
+  const m1 = (await as(B, `insert into messages (request_id, author_id, body) values ('${rq}','${B}','Appelez-moi au 06 12 34 56 78 ou +213 555 12 34 56, ou mounir.b@gmail.com') returning body`)).rows[0].body;
+  !/\d{2} \d{2}/.test(m1) && m1.includes('[numéro masqué]') && m1.includes('[e-mail masqué]')
+    ? ok('numéros et e-mails masqués avant le rendez-vous') : fail(`message : ${m1}`);
+  const m2 = (await as(B, `insert into messages (request_id, author_id, body) values ('${rq}','${B}','RDV à 18h30 le 12/12, 2 pages') returning body`)).rows[0].body;
+  m2 === 'RDV à 18h30 le 12/12, 2 pages' ? ok('heures, dates et nombres courts intacts') : fail(`faux positif : ${m2}`);
+  await expectError('suppression du compte refusée avec un document en cours', () => as(B, `select delete_my_account()`));
+  await as(B, `select cancel_request('${rq}')`).catch(async () => { await db.exec(`update requests set status = 'annulee' where id = '${rq}'`); });
+  await db.exec(`insert into auth.users values ('44444444-4444-4444-4444-444444444444','d@x.fr')`);
+  const D = '44444444-4444-4444-4444-444444444444';
+  await db.exec(`update profiles set first_name = 'Dalila', last_name = 'Kaci' where id = '${D}'`);
+  await as(D, `insert into trips (traveler_id, from_city, from_country, to_city, to_country, travel_date, mode)
+               values ('${D}','Lyon','France','Oran','Algérie', current_date + 5, 'avion')`);
+  await as(D, `select delete_my_account()`);
+  const gone = (await db.query(`select (select count(*)::int from auth.users where id = '${D}') u, (select count(*)::int from profiles where id = '${D}') p, (select count(*)::int from trips where traveler_id = '${D}') t`)).rows[0];
+  gone.u === 0 && gone.p === 0 && gone.t === 0 ? ok('compte supprimé avec ses données') : fail(JSON.stringify(gone));
+}

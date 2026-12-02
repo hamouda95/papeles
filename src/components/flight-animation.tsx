@@ -76,9 +76,14 @@ export function FlightAnimation() {
   const clouds = useAnimatedStyle(() => ({ transform: [{ translateX: interpolate(cloud.value, [0, 1], [W, -120]) }] }));
 
   return (
-    <View style={styles.scene} accessible accessibilityLabel="Animation : un avion emporte une enveloppe de Paris vers le Maghreb">
+    <View
+      style={styles.scene}
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel="Un avion emporte une enveloppe de l'Europe vers l'Afrique"
+      importantForAccessibility="no-hide-descendants">
       {/* Nuages qui passent */}
-      <Animated.View style={[styles.cloud, clouds]}>
+      <Animated.View style={[styles.cloud, clouds]} aria-hidden>
         <Text style={{ fontSize: 22, opacity: 0.55 }}>☁️</Text>
         <Text style={{ fontSize: 14, opacity: 0.4, marginLeft: 60, marginTop: 18 }}>☁️</Text>
       </Animated.View>
@@ -108,7 +113,7 @@ export function FlightAnimation() {
       </Svg>
 
       {/* Mer qui ondule en bas */}
-      <View style={styles.seaClip}>
+      <View style={styles.seaClip} aria-hidden>
         <Animated.View style={[styles.seaRow, waves]}>
           {Array.from({ length: 12 }, (_, i) => (
             <Text key={i} style={styles.waveGlyph}>〰️</Text>

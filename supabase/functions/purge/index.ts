@@ -31,11 +31,39 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return new Response('Method not allowed', { status: 405 });
 
   let requestId: unknown;
+  let identityCheckId: unknown;
+  let userId: unknown;
   try {
-    ({ request_id: requestId } = await req.json());
+    ({ request_id: requestId, identity_check_id: identityCheckId, user_id: userId } = await req.json());
   } catch {
     return new Response('Bad request', { status: 400 });
   }
+
+  // Pièce d'identité + selfie : supprimés dès la décision (validée ou refusée)
+  if (typeof identityCheckId === 'string' && UUID.test(identityCheckId)) {
+    const { data: check } = await admin
+      .from('identity_checks')
+      .select('id, status, id_photo_path, selfie_path')
+      .eq('id', identityCheckId)
+      .maybeSingle();
+    if (!check || check.status === 'en_attente') return Response.json({ skipped: true });
+    const { error } = await admin.storage.from('identites').remove([check.id_photo_path, check.selfie_path]);
+    if (error) return new Response('Storage error', { status: 502 });
+    await admin.from('identity_checks').update({ files_deleted_at: new Date().toISOString() }).eq('id', check.id);
+    return Response.json({ deleted: 2 });
+  }
+
+  // Compte supprimé : tout son dossier de vérification d'identité.
+  // Le compte n'existe déjà plus (ou est en train d'être effacé) : on vérifie qu'il n'a plus de profil.
+  if (typeof userId === 'string' && UUID.test(userId)) {
+    await new Promise((r) => setTimeout(r, 1500)); // laisse la suppression du compte se terminer
+    const { data: still } = await admin.from('profiles').select('id').eq('id', userId).maybeSingle();
+    if (still) return Response.json({ skipped: true });
+    const paths = await listAll('identites', userId).catch(() => []);
+    if (paths.length) await admin.storage.from('identites').remove(paths);
+    return Response.json({ deleted: paths.length });
+  }
+
   if (typeof requestId !== 'string' || !UUID.test(requestId)) return new Response('Bad request', { status: 400 });
 
   const { data: request } = await admin.from('requests').select('id, status').eq('id', requestId).maybeSingle();

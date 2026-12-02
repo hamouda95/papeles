@@ -1,8 +1,12 @@
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { DataContent } from '@/components/data-content';
+import { RulesContent } from '@/components/rules-content';
 
 import { Button, Card, ErrorText, Input, Label, Muted, Screen, Title } from '@/components/ui';
-import { space } from '@/constants/theme';
+import { colors, space } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 
@@ -15,6 +19,7 @@ export default function Bienvenue() {
     (meta.family_name ?? meta.full_name?.split(' ').slice(1).join(' ') ?? '').slice(0, 50),
   );
   const [accepted, setAccepted] = useState(false);
+  const [sheet, setSheet] = useState<'regles' | 'donnees' | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -22,6 +27,16 @@ export default function Bienvenue() {
     setError(null);
     if (firstName.trim().length < 2 || lastName.trim().length < 2) {
       setError('Indiquez votre prénom et votre nom.');
+      return;
+    }
+    // Lettres (tous alphabets), espaces, tirets et apostrophes ; 40 caractères au plus
+    const valid = /^[\p{L}][\p{L}\p{M} '’-]{1,39}$/u;
+    if (!valid.test(firstName.trim()) || !valid.test(lastName.trim())) {
+      setError('Prénom et nom : des lettres seulement, 40 caractères au plus.');
+      return;
+    }
+    if (!accepted) {
+      setError('Cochez « J’accepte ces règles » pour continuer.');
       return;
     }
     setLoading(true);
@@ -36,15 +51,24 @@ export default function Bienvenue() {
 
   return (
     <Screen>
-      <Title subtitle="Les autres utilisateurs ne verront que vos initiales jusqu'au rendez-vous confirmé. Ni photo, ni sexe : on choisit sur le trajet.">
+      {/* Règles et données lisibles avant de finir l'inscription */}
+      <Modal visible={!!sheet} animationType="slide" onRequestClose={() => setSheet(null)}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+          <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg }}>
+            {sheet === 'regles' ? <RulesContent /> : <DataContent />}
+            <Button title="Fermer" variant="secondary" onPress={() => setSheet(null)} />
+          </ScrollView>
+        </SafeAreaView>
+      </Modal>
+      <Title subtitle="Pas de photo de profil : on choisit un trajet, pas une personne. Les autres ne voient que vos initiales jusqu'au rendez-vous confirmé.">
         Bienvenue
       </Title>
 
       <View style={{ gap: space.md }}>
         <Label>Prénom</Label>
-        <Input value={firstName} onChangeText={setFirstName} autoComplete="given-name" textContentType="givenName" />
+        <Input value={firstName} onChangeText={setFirstName} autoComplete="given-name" textContentType="givenName" maxLength={40} accessibilityLabel="Prénom" />
         <Label>Nom</Label>
-        <Input value={lastName} onChangeText={setLastName} autoComplete="family-name" textContentType="familyName" />
+        <Input value={lastName} onChangeText={setLastName} autoComplete="family-name" textContentType="familyName" maxLength={40} accessibilityLabel="Nom" />
       </View>
 
       <Card>
@@ -52,15 +76,38 @@ export default function Bienvenue() {
         <Muted>• Uniquement des documents papier (pas d'objet, d'argent, de carte bancaire ni de chèque).</Muted>
         <Muted>• L'enveloppe est remise ouverte : le voyageur vérifie le contenu.</Muted>
         <Muted>• Service 100 % bénévole : aucune contrepartie pour le voyageur, ni argent ni cadeau.</Muted>
-        <Button
-          title={accepted ? "✓ J'accepte ces règles" : "J'accepte ces règles"}
-          variant={accepted ? 'primary' : 'secondary'}
+        <Muted>• Le voyageur est bénévole : il n'est pas responsable d'une perte. Gardez une copie de vos documents.</Muted>
+        <Text style={{ color: colors.primary, fontWeight: '700', paddingVertical: space.xs }} accessibilityRole="link" onPress={() => setSheet('regles')}>
+          Lire toutes les règles (douane, responsabilités…) ›
+        </Text>
+        <Pressable
           onPress={() => setAccepted(!accepted)}
-        />
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: accepted }}
+          hitSlop={8}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 44 }}>
+          <View
+            style={{
+              width: 26,
+              height: 26,
+              borderRadius: 7,
+              borderWidth: 2,
+              borderColor: accepted ? colors.primary : colors.textMuted,
+              backgroundColor: accepted ? colors.primary : 'transparent',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}>
+            {accepted ? <Text style={{ color: '#fff', fontWeight: '900' }}>✓</Text> : null}
+          </View>
+          <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text, flex: 1 }}>J'accepte ces règles</Text>
+        </Pressable>
       </Card>
 
       <ErrorText message={error} />
-      <Button title="Continuer" onPress={save} loading={loading} disabled={!accepted} />
+      <Button title="Continuer" onPress={save} loading={loading} />
+      <Text style={{ color: colors.textMuted, textAlign: 'center', textDecorationLine: 'underline' }} accessibilityRole="link" onPress={() => setSheet('donnees')}>
+        Vos données et votre vie privée
+      </Text>
       <Button title="Se déconnecter" variant="secondary" onPress={signOut} />
     </Screen>
   );

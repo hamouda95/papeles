@@ -59,6 +59,8 @@ function RootNavigator() {
         <Stack.Screen name="conversation/[requestId]" options={{ title: 'Conversation', headerBackTitle: 'Retour' }} />
         <Stack.Screen name="verification" options={{ title: 'Vérification', headerBackTitle: 'Retour' }} />
         <Stack.Screen name="soutenir" options={{ presentation: 'modal', title: 'Soutenir' }} />
+        <Stack.Screen name="regles" options={{ presentation: 'modal', title: 'Règles et responsabilités' }} />
+        <Stack.Screen name="donnees" options={{ presentation: 'modal', title: 'Vos données' }} />
       </Stack.Protected>
     </Stack>
   );

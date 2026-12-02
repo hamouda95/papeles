@@ -40,6 +40,8 @@ const db: Record<string, Row[]> = {
     { id: 't5', departure_time: '18:00', traveler_id: 'u6', from_city: 'Marseille', from_country: 'France', to_city: 'Tunis', to_country: 'Tunisie', travel_date: iso(12), mode: 'ferry', flight_number: null, capacity_pages: 15, notes: 'Départ du port de Marseille, rendez-vous possible la veille.', status: 'ouvert' },
     { id: 't6', departure_time: '06:00', traveler_id: 'u5', from_city: 'Lille', from_country: 'France', to_city: 'Tanger', to_country: 'Maroc', travel_date: iso(15), mode: 'voiture', flight_number: null, capacity_pages: 30, notes: null, status: 'ouvert' },
     { id: 't7', departure_time: '11:20', traveler_id: 'u1', from_city: 'Toulouse', from_country: 'France', to_city: 'Constantine', to_country: 'Algérie', travel_date: iso(21), mode: 'avion', flight_number: null, capacity_pages: 8, notes: null, status: 'ouvert' },
+    { id: 't10', departure_time: '13:45', traveler_id: 'u6', from_city: 'Tunis', from_country: 'Tunisie', to_city: 'Paris', to_country: 'France', travel_date: iso(5), mode: 'avion', flight_number: null, capacity_pages: 10, notes: 'Retour de vacances, remise possible à Tunis-Carthage.', status: 'ouvert' },
+    { id: 't11', departure_time: '20:00', traveler_id: 'u4', from_city: 'Tanger', from_country: 'Maroc', to_city: 'Marseille', to_country: 'France', travel_date: iso(8), mode: 'ferry', flight_number: null, capacity_pages: 20, notes: null, status: 'ouvert' },
     { id: 't9', departure_time: '10:00', traveler_id: 'u5', from_city: 'Lyon', from_country: 'France', to_city: 'Sfax', to_country: 'Tunisie', travel_date: iso(-9), mode: 'avion', flight_number: null, capacity_pages: 5, notes: null, status: 'ouvert' },
     { id: 't8', departure_time: '16:05', traveler_id: ME, from_city: 'Paris', from_country: 'France', to_city: 'Oran', to_country: 'Algérie', travel_date: iso(10), mode: 'avion', flight_number: 'AH1023', capacity_pages: 10, notes: null, status: 'ouvert' },
   ],
@@ -54,7 +56,7 @@ const db: Record<string, Row[]> = {
   blocks: [],
   reports: [],
   trip_alerts: [
-    { id: 'a1', user_id: ME, from_city: null, to_city: 'Tlemcen', to_country: 'Algérie', created_at: ago(60 * 24) },
+    { id: 'a1', user_id: ME, from_country: null, from_city: null, to_city: 'Tlemcen', to_country: 'Algérie', created_at: ago(60 * 24) },
   ],
   notifications: [
     { id: 'n0', user_id: ME, kind: 'message', request_id: 'r2', title: '💬 K. S.', body: 'Super, à demain alors 🙂', created_at: ago(35), read_at: null },
@@ -276,9 +278,9 @@ class Query implements PromiseLike<Result> {
     }
     if (this.table === 'trip_alerts') {
       const mine = db.trip_alerts.filter((a) => a.user_id === ME);
-      const p: Row = { from_city: null, to_city: null, ...this.payload };
+      const p: Row = { from_country: null, from_city: null, to_city: null, ...this.payload };
       if (mine.length >= 10) return { data: null, error: { message: 'new row violates row-level security policy' } };
-      if (mine.some((a) => a.from_city === p.from_city && a.to_city === p.to_city && a.to_country === p.to_country)) {
+      if (mine.some((a) => a.from_country === p.from_country && a.from_city === p.from_city && a.to_city === p.to_city && a.to_country === p.to_country)) {
         return { data: null, error: { message: 'Doublon', code: '23505' } };
       }
       const row = { id: uid(), created_at: now, ...p, user_id: ME };

@@ -85,9 +85,10 @@ export type MyRequestRow = {
 
 export type TripAlert = {
   id: string;
+  from_country: 'France' | 'Algérie' | 'Maroc' | 'Tunisie' | null;
   from_city: string | null;
   to_city: string | null;
-  to_country: 'Algérie' | 'Maroc' | 'Tunisie';
+  to_country: 'France' | 'Algérie' | 'Maroc' | 'Tunisie';
   created_at: string;
 };
 

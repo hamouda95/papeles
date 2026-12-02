@@ -3,12 +3,14 @@
 import { supabase } from './supabase';
 import type { TripAlert } from './types';
 
-export const ALERT_COUNTRIES = ['Algérie', 'Maroc', 'Tunisie'] as const;
+export const ALERT_COUNTRIES = ['France', 'Algérie', 'Maroc', 'Tunisie'] as const;
 export type AlertCountry = (typeof ALERT_COUNTRIES)[number];
+export type NewAlert = { from_country: AlertCountry | null; from_city: string | null; to_city: string | null; to_country: AlertCountry };
 
-export function alertLabel(a: Pick<TripAlert, 'from_city' | 'to_city' | 'to_country'>) {
+export function alertLabel(a: Pick<TripAlert, 'from_city' | 'to_city' | 'to_country'> & { from_country?: string | null }) {
   const to = a.to_city ?? `tout le pays (${a.to_country})`;
-  return a.from_city ? `${a.from_city} → ${to}` : `Vers ${to}`;
+  const from = a.from_city ?? a.from_country;
+  return from ? `${from} → ${to}` : `Vers ${to}`;
 }
 
 export async function listAlerts(): Promise<TripAlert[]> {
@@ -16,7 +18,7 @@ export async function listAlerts(): Promise<TripAlert[]> {
   return (data ?? []) as TripAlert[];
 }
 
-export async function createAlert(a: { from_city: string | null; to_city: string | null; to_country: AlertCountry }) {
+export async function createAlert(a: NewAlert) {
   const { error } = await supabase.from('trip_alerts').insert(a);
   if (!error) return null;
   if (error.code === '23505') return 'Vous avez déjà cette alerte.';

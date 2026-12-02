@@ -34,13 +34,13 @@ export function AlertsCard() {
 
   async function addCountry(country: (typeof ALERT_COUNTRIES)[number]) {
     setError(null);
-    const err = await createAlert({ from_city: null, to_city: null, to_country: country });
+    const err = await createAlert({ from_country: null, from_city: null, to_city: null, to_country: country });
     if (err) return setError(err);
     toast(`Alerte créée : vers ${country} 🔔`);
     load();
   }
 
-  const has = (c: string) => alerts?.some((a) => !a.from_city && !a.to_city && a.to_country === c);
+  const has = (c: string) => alerts?.some((a) => !a.from_country && !a.from_city && !a.to_city && a.to_country === c);
 
   return (
     <Card>

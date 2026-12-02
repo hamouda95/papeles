@@ -7,7 +7,7 @@ import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { haptic, PressableScale } from '@/components/motion';
 import type { Place } from '@/components/place-search';
 import { colors, radius, space } from '@/constants/theme';
-import { ALERT_COUNTRIES, alertLabel, createAlert, type AlertCountry } from '@/lib/alerts';
+import { ALERT_COUNTRIES, alertLabel, createAlert, type AlertCountry, type NewAlert } from '@/lib/alerts';
 import { toast } from '@/lib/confirm';
 
 type Props = { from: Place | null; dest: Place | null; compact?: boolean };
@@ -24,9 +24,15 @@ export function AlertCta({ from, dest, compact }: Props) {
     setError(null);
   }, [key]);
 
-  const country = dest && (ALERT_COUNTRIES as readonly string[]).includes(dest.country) ? (dest.country as AlertCountry) : null;
-  const alert = country
-    ? { from_city: from?.name ?? null, to_city: dest?.kind === 'city' ? dest.name : null, to_country: country }
+  const valid = (c?: string) => (c && (ALERT_COUNTRIES as readonly string[]).includes(c) ? (c as AlertCountry) : null);
+  const country = valid(dest?.country);
+  const alert: NewAlert | null = country
+    ? {
+        from_country: valid(from?.country),
+        from_city: from?.kind === 'city' ? from.name : null,
+        to_city: dest?.kind === 'city' ? dest.name : null,
+        to_country: country,
+      }
     : null;
 
   async function create() {

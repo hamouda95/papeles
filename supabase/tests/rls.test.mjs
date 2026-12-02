@@ -588,3 +588,22 @@ if (has('moderation')) {
   await as(A, `update profiles set first_name = 'Nicolas' where id = '${A}'`);
   ok('prénom normal accepté');
 }
+if (has('deux_sens')) {
+  console.log('  — les deux sens (Maghreb → France) —');
+  await db.exec(`update trips set created_at = created_at - interval '2 days'; delete from trip_alerts; update notifications set created_at = created_at - interval '2 days'`);
+  await as(C, `insert into trip_alerts (from_country, to_country) values ('Tunisie', 'France')`);
+  ok('alerte « depuis la Tunisie vers la France » acceptée');
+  await as(C, `insert into trip_alerts (to_city, to_country) values ('Lyon', 'France')`);
+  await expectError('alerte France → France refusée', () => as(C, `insert into trip_alerts (from_country, to_country) values ('France', 'France')`));
+  await expectError('alerte Maroc → Tunisie refusée', () => as(C, `insert into trip_alerts (from_country, to_country) values ('Maroc', 'Tunisie')`));
+  await as(A, `insert into trips (traveler_id, from_city, from_country, to_city, to_country, travel_date, mode)
+               values ('${A}','Tunis','Tunisie','Lyon','France', current_date + 6, 'avion')`);
+  const n = (await as(C, `select count(*)::int as n from notifications where kind = 'alerte_trajet' and title like '%Lyon%'`)).rows[0].n;
+  n === 1 ? ok('trajet Tunis → Lyon : une seule notification malgré deux alertes') : fail(`notifications Tunis → Lyon : ${n}`);
+  await as(A, `insert into trips (traveler_id, from_city, from_country, to_city, to_country, travel_date, mode)
+               values ('${A}','Casablanca','Maroc','Paris','France', current_date + 7, 'avion')`);
+  const m = (await as(C, `select count(*)::int as n from notifications where kind = 'alerte_trajet' and title like '%Paris%'`)).rows[0].n;
+  m === 0 ? ok('trajet Casablanca → Paris : pas d’alerte (on attendait la Tunisie)') : fail(`notifications Casa → Paris : ${m}`);
+  const s = (await as(B, `select count(*)::int as n from trip_search where from_country = 'Tunisie' and to_country = 'France'`)).rows[0].n;
+  s === 1 ? ok('recherche Tunisie → France') : fail(`recherche retour : ${s}`);
+}

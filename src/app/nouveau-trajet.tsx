@@ -12,12 +12,12 @@ import { Button, ErrorText, Input, Label, Muted } from '@/components/ui';
 import { colors, radius, shadow, space } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { toast } from '@/lib/confirm';
-import { FRANCE, MAGHREB, MODES, formatDate, formatDateLong, formatTime, toIsoDate } from '@/lib/places';
+import { FRANCE, MAGHREB, MODES, otherSide, formatDate, formatDateLong, formatTime, toIsoDate } from '@/lib/places';
 import { supabase } from '@/lib/supabase';
 import type { TravelMode } from '@/lib/types';
 
-const FROM_PLACES: Place[] = FRANCE.map((c) => ({ kind: 'city', name: c.name, country: c.country }));
-const TO_PLACES: Place[] = MAGHREB.map((c) => ({ kind: 'city', name: c.name, country: c.country }));
+// Les deux sens : France -> Maghreb ou Maghreb -> France (villes seulement)
+const CITIES: Place[] = [...FRANCE, ...MAGHREB].map((c) => ({ kind: 'city', name: c.name, country: c.country }));
 // Heures proposées : toutes les 30 min
 const TIMES = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
 
@@ -95,8 +95,8 @@ export default function NouveauTrajet() {
         {/* Itinéraire */}
         <View style={[styles.card, { zIndex: 20 }]}>
           <Label>Votre trajet</Label>
-          <PlaceSearch icon="🛫" placeholder="D'où partez-vous ?" places={FROM_PLACES} value={from} onChange={setFrom} flagOf={flagOf} />
-          <PlaceSearch icon="🛬" placeholder="Où allez-vous ?" places={TO_PLACES} value={to} onChange={setTo} flagOf={flagOf} />
+          <PlaceSearch icon="🛫" placeholder="D'où partez-vous ?" places={otherSide(CITIES, to)} value={from} onChange={setFrom} flagOf={flagOf} />
+          <PlaceSearch icon="🛬" placeholder="Où allez-vous ?" places={otherSide(CITIES, from)} value={to} onChange={setTo} flagOf={flagOf} />
         </View>
 
         {/* Quand */}

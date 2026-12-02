@@ -2,8 +2,8 @@ import type { TravelMode } from './types';
 
 export type City = { name: string; country: string };
 
-// Lancement : France -> Maghreb. La base accepte n'importe quelle ville,
-// cette liste sert juste à garder des noms cohérents pour la recherche.
+// Les deux sens : France -> Maghreb et Maghreb -> France. La base accepte
+// n'importe quelle ville ; ces listes gardent des noms cohérents pour la recherche.
 export const FRANCE: City[] = [
   'Paris', 'Lyon', 'Marseille', 'Toulouse', 'Nice', 'Bordeaux', 'Lille',
   'Nantes', 'Montpellier', 'Strasbourg', 'Mulhouse', 'Sète',
@@ -14,6 +14,17 @@ export const MAGHREB: City[] = [
   ...['Casablanca', 'Rabat', 'Marrakech', 'Tanger', 'Fès', 'Oujda', 'Agadir', 'Nador'].map((name) => ({ name, country: 'Maroc' })),
   ...['Tunis', 'Djerba', 'Monastir', 'Sfax', 'Enfidha'].map((name) => ({ name, country: 'Tunisie' })),
 ];
+
+export const MAGHREB_COUNTRIES = ['Algérie', 'Maroc', 'Tunisie'] as const;
+export const COUNTRIES = ['France', ...MAGHREB_COUNTRIES] as const;
+export const isFrance = (country: string | null | undefined) => country === 'France';
+
+// Un trajet relie toujours la France et un pays du Maghreb : une fois un côté
+// choisi, l'autre champ ne propose que l'autre rive.
+export function otherSide<T extends { country: string }>(list: T[], picked: { country: string } | null) {
+  if (!picked) return list;
+  return list.filter((p) => isFrance(p.country) !== isFrance(picked.country));
+}
 
 // Lieux publics suggérés pour la remise : fréquentés, faciles à trouver,
 // jamais au domicile de quelqu'un.
@@ -30,6 +41,26 @@ export const MEETING_SPOTS: Record<string, string[]> = {
   Strasbourg: ['Gare de Strasbourg, sous la verrière'],
   Mulhouse: ['Gare de Mulhouse', 'EuroAirport Bâle-Mulhouse'],
   Sète: ['Gare maritime de Sète', 'Gare SNCF de Sète'],
+  Alger: ['Aéroport Houari-Boumediene, hall départs', 'Gare maritime d’Alger', 'Grande Poste d’Alger'],
+  Oran: ['Aéroport Ahmed-Ben-Bella', 'Gare maritime d’Oran', 'Place du 1er-Novembre'],
+  Constantine: ['Aéroport Mohamed-Boudiaf', 'Gare de Constantine'],
+  Annaba: ['Aéroport Rabah-Bitat', 'Gare maritime d’Annaba'],
+  Béjaïa: ['Aéroport Abane-Ramdane', 'Gare maritime de Béjaïa'],
+  Tlemcen: ['Aéroport Messali-El-Hadj', 'Gare de Tlemcen'],
+  Sétif: ['Aéroport de Sétif', 'Gare routière de Sétif'],
+  Casablanca: ['Aéroport Mohammed-V, terminal 1', 'Gare Casa-Voyageurs'],
+  Rabat: ['Gare Rabat-Ville', 'Aéroport Rabat-Salé'],
+  Marrakech: ['Aéroport Marrakech-Menara', 'Gare de Marrakech'],
+  Tanger: ['Port Tanger Med, gare maritime', 'Gare Tanger-Ville', 'Aéroport Ibn-Battouta'],
+  Fès: ['Aéroport Fès-Saïss', 'Gare de Fès'],
+  Oujda: ['Aéroport Oujda-Angads', 'Gare d’Oujda'],
+  Agadir: ['Aéroport Al-Massira', 'Gare routière d’Agadir'],
+  Nador: ['Port de Beni Ansar, gare maritime', 'Aéroport Nador-Al Aroui'],
+  Tunis: ['Aéroport Tunis-Carthage, hall départs', 'Port de La Goulette, gare maritime', 'Gare de Tunis-Ville'],
+  Djerba: ['Aéroport Djerba-Zarzis', 'Port de Houmt Souk'],
+  Monastir: ['Aéroport Monastir-Habib-Bourguiba', 'Gare de Monastir'],
+  Sfax: ['Aéroport Sfax-Thyna', 'Gare de Sfax'],
+  Enfidha: ['Aéroport Enfidha-Hammamet'],
 };
 
 export const MODES:{ value: TravelMode; label: string; emoji: string }[] = [

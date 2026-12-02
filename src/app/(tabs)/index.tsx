@@ -16,11 +16,10 @@ import { Button, Card, Empty, ErrorText } from '@/components/ui';
 import { colors, gradient, radius, space } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { useNotifications } from '@/lib/notifications';
-import { FRANCE, MAGHREB, MODES, toIsoDate } from '@/lib/places';
+import { COUNTRIES, FRANCE, MAGHREB, MODES, otherSide, toIsoDate } from '@/lib/places';
 import { supabase } from '@/lib/supabase';
 import type { TravelMode, TripSearchRow } from '@/lib/types';
 
-const COUNTRIES = ['Algérie', 'Maroc', 'Tunisie'] as const;
 const WHEN: Option[] = [
   { key: '7', label: '7 prochains jours' },
   { key: '14', label: '14 prochains jours' },
@@ -28,11 +27,10 @@ const WHEN: Option[] = [
 ];
 type Sheet = 'when' | 'mode' | null;
 
-// Lieux proposés dans les champs de recherche
-const FROM_PLACES: Place[] = FRANCE.map((c) => ({ kind: 'city', name: c.name, country: c.country }));
-const TO_PLACES: Place[] = [
+// Lieux proposés dans les deux champs (les deux sens France <-> Maghreb)
+const ALL_PLACES: Place[] = [
   ...COUNTRIES.map((c): Place => ({ kind: 'country', name: c, country: c })),
-  ...MAGHREB.map((c): Place => ({ kind: 'city', name: c.name, country: c.country })),
+  ...[...FRANCE, ...MAGHREB].map((c): Place => ({ kind: 'city', name: c.name, country: c.country })),
 ];
 
 function greeting() {
@@ -47,7 +45,8 @@ export default function Rechercher() {
 
   const [fromPlace, setFromPlace] = useState<Place | null>(null);
   const [dest, setDest] = useState<Place | null>(null);
-  const from = fromPlace?.name ?? null;
+  const from = fromPlace?.kind === 'city' ? fromPlace.name : null;
+  const fromCountry = fromPlace?.kind === 'country' ? fromPlace.name : null;
   const to = dest?.kind === 'city' ? dest.name : null;
   const country = dest?.kind === 'country' ? dest.name : null;
   const [within, setWithin] = useState<string | null>(null);
@@ -69,6 +68,7 @@ export default function Rechercher() {
     try {
       let query = supabase.from('trip_search').select('*').eq('is_mine', false).order('travel_date').limit(80);
       if (from) query = query.eq('from_city', from);
+      else if (fromCountry) query = query.eq('from_country', fromCountry);
       if (to) query = query.eq('to_city', to);
       else if (country) query = query.eq('to_country', country);
       if (mode) query = query.eq('mode', mode);
@@ -149,8 +149,21 @@ export default function Rechercher() {
         {/* Recherche façon Google Flights : on tape, les villes sont suggérées */}
         <View style={styles.filters}>
           <View style={styles.searchCard}>
-            <PlaceSearch icon="🛫" placeholder="D'où ? (ville en France)" places={FROM_PLACES} value={fromPlace} onChange={setFromPlace} flagOf={flagOf} />
-            <PlaceSearch icon="🛬" placeholder="Où va le document ? (ville ou pays)" places={TO_PLACES} value={dest} onChange={setDest} flagOf={flagOf} />
+            <PlaceSearch icon="🛫" placeholder="D'où part le document ?" places={otherSide(ALL_PLACES, dest)} value={fromPlace} onChange={setFromPlace} flagOf={flagOf} />
+            <PlaceSearch icon="🛬" placeholder="Où va-t-il ? (ville ou pays)" places={otherSide(ALL_PLACES, fromPlace)} value={dest} onChange={setDest} flagOf={flagOf} />
+            {/* Inverser le sens, comme sur Google Flights */}
+            <PressableScale
+              onPress={() => {
+                setFromPlace(dest);
+                setDest(fromPlace);
+              }}
+              hapticKind="select"
+              scaleTo={0.85}
+              accessibilityRole="button"
+              accessibilityLabel="Inverser départ et arrivée"
+              style={styles.swap}>
+              <Text style={styles.swapText}>⇅</Text>
+            </PressableScale>
           </View>
           <View style={styles.pills}>
             <FilterPill label="Dates" value={within ? WHEN.find((w) => w.key === within)?.label : null} onPress={() => setSheet('when')} />
@@ -245,6 +258,27 @@ export default function Rechercher() {
 
 const styles = StyleSheet.create({
   hero: { paddingHorizontal: space.lg, paddingBottom: space.xl + space.lg, gap: 2 },
+  swap: {
+    position: 'absolute',
+    right: space.md + space.md,
+    top: '50%',
+    marginTop: -20,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 5,
+    elevation: 3,
+    shadowColor: '#0B3B38',
+    shadowOpacity: 0.12,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+  },
+  swapText: { fontSize: 20, fontWeight: '900', color: colors.primary, lineHeight: 22 },
   searchCard: {
     zIndex: 20,
     backgroundColor: colors.surface,

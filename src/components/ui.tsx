@@ -13,14 +13,16 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/motion';
 import { colors, radius, shadow, space } from '@/constants/theme';
+import { useGutter } from '@/lib/layout';
 
 export function Screen({ children, scroll = true }: PropsWithChildren<{ scroll?: boolean }>) {
+  const gutter = useGutter();
   const body = scroll ? (
-    <ScrollView contentContainerStyle={styles.screenContent} keyboardShouldPersistTaps="handled">
+    <ScrollView contentContainerStyle={[styles.screenContent, { paddingHorizontal: gutter }]} keyboardShouldPersistTaps="handled">
       {children}
     </ScrollView>
   ) : (
-    <View style={[styles.screenContent, { flex: 1 }]}>{children}</View>
+    <View style={[styles.screenContent, { flex: 1, paddingHorizontal: gutter }]}>{children}</View>
   );
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>

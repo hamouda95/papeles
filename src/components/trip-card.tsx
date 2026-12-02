@@ -4,6 +4,7 @@ import { Platform, StyleSheet, Text, View } from 'react-native';
 import { PressableScale } from '@/components/motion';
 import { Card, Muted } from '@/components/ui';
 import { memberSince, TrustLine } from '@/components/trust';
+import { flagEmoji } from '@/lib/geo';
 import { colors, radius, space } from '@/constants/theme';
 import { formatDate, formatTime, modeEmoji } from '@/lib/places';
 import type { TravelMode } from '@/lib/types';
@@ -26,10 +27,9 @@ type TripLike = {
   traveler_since?: string;
 };
 
-const FLAGS: Record<string, string> = { France: '🇫🇷', Algérie: '🇩🇿', Maroc: '🇲🇦', Tunisie: '🇹🇳' };
 // Windows n'affiche pas les drapeaux emoji (il écrit « DZ », « TN ») : on les omet
 const NO_FLAGS = Platform.OS === 'web' && typeof navigator !== 'undefined' && /Windows/i.test(navigator.userAgent);
-export const flagOf = (country?: string) => (country && !NO_FLAGS ? (FLAGS[country] ?? '') : '');
+export const flagOf = (country?: string | null) => (country && !NO_FLAGS ? flagEmoji(country) : '');
 
 // « Aujourd'hui », « Demain », « Dans 3 j » ou rien au-delà d'une semaine
 function relativeDay(iso: string) {

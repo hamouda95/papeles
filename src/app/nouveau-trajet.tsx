@@ -12,12 +12,13 @@ import { Button, ErrorText, Input, Label, Muted } from '@/components/ui';
 import { colors, radius, shadow, space } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { toast } from '@/lib/confirm';
-import { FRANCE, MAGHREB, MODES, otherSide, formatDate, formatDateLong, formatTime, toIsoDate } from '@/lib/places';
+import { CITIES as ALL_CITIES, MODES, otherSide, formatDate, formatDateLong, formatTime, toIsoDate } from '@/lib/places';
 import { supabase } from '@/lib/supabase';
 import type { TravelMode } from '@/lib/types';
+import { useGutter } from '@/lib/layout';
 
-// Les deux sens : France -> Maghreb ou Maghreb -> France (villes seulement)
-const CITIES: Place[] = [...FRANCE, ...MAGHREB].map((c) => ({ kind: 'city', name: c.name, country: c.country }));
+// Europe <-> Afrique, dans les deux sens (villes seulement)
+const CITIES: Place[] = ALL_CITIES.map((c) => ({ kind: 'city', name: c.name, country: c.country }));
 // Heures proposées : toutes les 30 min
 const TIMES = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
 
@@ -43,6 +44,7 @@ function PickerField({ icon, label, value, onPress }: { icon: string; label: str
 export default function NouveauTrajet() {
   const { session } = useAuth();
   const insets = useSafeAreaInsets();
+  const gutter = useGutter();
   const [from, setFrom] = useState<Place | null>(null);
   const [to, setTo] = useState<Place | null>(null);
   const today = toIsoDate(new Date());
@@ -91,7 +93,7 @@ export default function NouveauTrajet() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.background }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: insets.bottom + 120 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: space.lg, paddingHorizontal: gutter, gap: space.lg, paddingBottom: insets.bottom + 120 }}>
         {/* Itinéraire */}
         <View style={[styles.card, { zIndex: 20 }]}>
           <Label>Votre trajet</Label>

@@ -25,6 +25,19 @@ type Props = {
   flagOf: (country: string) => string;
 };
 
+// À égalité, les pays et villes les plus demandés passent devant
+const PRIORITY = [
+  'France', 'Algérie', 'Maroc', 'Tunisie', 'Belgique', 'Espagne', 'Italie', 'Sénégal', "Côte d'Ivoire",
+  'Allemagne', 'Suisse', 'Royaume-Uni', 'Mali', 'Cameroun', 'Égypte',
+  'Paris', 'Lyon', 'Marseille', 'Alger', 'Oran', 'Tunis', 'Casablanca', 'Dakar', 'Abidjan', 'Bruxelles',
+];
+const rank = (p: Place) => {
+  const i = PRIORITY.indexOf(p.name);
+  if (i >= 0) return i;
+  const j = PRIORITY.indexOf(p.country);
+  return j >= 0 ? 100 + j : 1000;
+};
+
 export function PlaceSearch({ icon, placeholder, places, value, onChange, flagOf }: Props) {
   const [text, setText] = useState('');
   const [open, setOpen] = useState(false);
@@ -44,7 +57,7 @@ export function PlaceSearch({ icon, placeholder, places, value, onChange, flagOf
         return { p, score };
       })
       .filter((x) => x.score >= 0)
-      .sort((a, b) => b.score - a.score);
+      .sort((a, b) => b.score - a.score || rank(a.p) - rank(b.p));
     return scored.slice(0, 3).map((x) => x.p); // 3 suggestions à la fois
   }, [places, text]);
 
@@ -108,7 +121,7 @@ export function PlaceSearch({ icon, placeholder, places, value, onChange, flagOf
         <Animated.View entering={FadeIn.duration(120)} style={styles.list}>
           {suggestions.map((p) => (
             <Pressable
-              key={`${p.kind}-${p.name}`}
+              key={`${p.kind}-${p.name}-${p.country}`}
               onPress={() => pick(p)}
               style={({ pressed }) => [styles.sug, pressed && { backgroundColor: colors.background }]}
               accessibilityRole="button">

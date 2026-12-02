@@ -75,6 +75,7 @@ export function MemberCard({
 const styles = StyleSheet.create({
   line: { fontSize: 12, fontWeight: '700', color: colors.accent },
   newbie: {
+    alignSelf: 'flex-start',
     fontSize: 11,
     fontWeight: '800',
     color: colors.primary,

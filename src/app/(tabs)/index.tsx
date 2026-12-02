@@ -16,9 +16,10 @@ import { Button, Card, Empty, ErrorText } from '@/components/ui';
 import { colors, gradient, radius, space } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { useNotifications } from '@/lib/notifications';
-import { COUNTRIES, FRANCE, MAGHREB, MODES, otherSide, toIsoDate } from '@/lib/places';
+import { CITIES, COUNTRIES, MODES, otherSide, toIsoDate } from '@/lib/places';
 import { supabase } from '@/lib/supabase';
 import type { TravelMode, TripSearchRow } from '@/lib/types';
+import { useGutter } from '@/lib/layout';
 
 const WHEN: Option[] = [
   { key: '7', label: '7 prochains jours' },
@@ -27,10 +28,10 @@ const WHEN: Option[] = [
 ];
 type Sheet = 'when' | 'mode' | null;
 
-// Lieux proposés dans les deux champs (les deux sens France <-> Maghreb)
+// Lieux proposés dans les deux champs (Europe <-> Afrique, dans les deux sens)
 const ALL_PLACES: Place[] = [
   ...COUNTRIES.map((c): Place => ({ kind: 'country', name: c, country: c })),
-  ...[...FRANCE, ...MAGHREB].map((c): Place => ({ kind: 'city', name: c.name, country: c.country })),
+  ...CITIES.map((c): Place => ({ kind: 'city', name: c.name, country: c.country })),
 ];
 
 function greeting() {
@@ -40,6 +41,7 @@ function greeting() {
 
 export default function Rechercher() {
   const insets = useSafeAreaInsets();
+  const gutter = useGutter();
   const { profile } = useAuth();
   const { tripsVersion } = useNotifications();
 
@@ -136,7 +138,7 @@ export default function Rechercher() {
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} colors={[colors.primary]} tintColor={colors.primary} />}>
         {/* En-tête compact en dégradé */}
-        <LinearGradient colors={gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + space.md }]}>
+        <LinearGradient colors={gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + space.md, paddingHorizontal: gutter }]}>
           <Animated.Text entering={FadeInDown.duration(450)} style={styles.hello}>
             {greeting()}
             {profile?.first_name ? ` ${profile.first_name}` : ''} 👋
@@ -147,7 +149,7 @@ export default function Rechercher() {
         </LinearGradient>
 
         {/* Recherche façon Google Flights : on tape, les villes sont suggérées */}
-        <View style={styles.filters}>
+        <View style={[styles.filters, { paddingHorizontal: gutter }]}>
           <View style={styles.searchCard}>
             <PlaceSearch icon="🛫" placeholder="D'où part le document ?" places={otherSide(ALL_PLACES, dest)} value={fromPlace} onChange={setFromPlace} flagOf={flagOf} />
             <PlaceSearch icon="🛬" placeholder="Où va-t-il ? (ville ou pays)" places={otherSide(ALL_PLACES, fromPlace)} value={dest} onChange={setDest} flagOf={flagOf} />
@@ -191,7 +193,7 @@ export default function Rechercher() {
           </View>
         </View>
 
-        <View style={{ paddingHorizontal: space.lg, gap: space.md }}>
+        <View style={{ paddingHorizontal: gutter, gap: space.md }}>
           <ErrorText message={error} />
           {loading ? (
             <Card style={{ padding: 0, gap: 0 }}>

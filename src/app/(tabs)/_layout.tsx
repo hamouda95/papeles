@@ -9,7 +9,7 @@ import { useNotifications } from '@/lib/notifications';
 function MobileTabs() {
   const { unread, unreadMessages } = useNotifications();
   return (
-    <NativeTabs backgroundColor={colors.surface} labelStyle={{ selected: { color: colors.primary } }}>
+    <NativeTabs backgroundColor={colors.surface} labelVisibilityMode="labeled" labelStyle={{ selected: { color: colors.primary } }}>
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Label>Rechercher</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="magnifyingglass" md="search" />
@@ -23,13 +23,13 @@ function MobileTabs() {
       <NativeTabs.Trigger name="demandes">
         <NativeTabs.Trigger.Label>Demandes</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'envelope', selected: 'envelope.fill' }} md="mail" />
-        <NativeTabs.Trigger.Badge hidden={unread === 0}>{String(unread)}</NativeTabs.Trigger.Badge>
+        {unread > 0 ? <NativeTabs.Trigger.Badge>{String(unread)}</NativeTabs.Trigger.Badge> : null}
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="messages">
         <NativeTabs.Trigger.Label>Messages</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'bubble.left.and.bubble.right', selected: 'bubble.left.and.bubble.right.fill' }} md="chat" />
-        <NativeTabs.Trigger.Badge hidden={unreadMessages === 0}>{String(unreadMessages)}</NativeTabs.Trigger.Badge>
+        {unreadMessages > 0 ? <NativeTabs.Trigger.Badge>{String(unreadMessages)}</NativeTabs.Trigger.Badge> : null}
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="profil">

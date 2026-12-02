@@ -1,29 +1,17 @@
+import { CITY_LIST, continentOf, COUNTRY_LIST } from './geo';
 import type { TravelMode } from './types';
 
-export type City = { name: string; country: string };
+// Toute l'Europe et toute l'Afrique (voir geo.ts). Un trajet relie toujours
+// l'Europe et l'Afrique, dans un sens ou dans l'autre.
+export const CITIES = CITY_LIST;
 
-// Les deux sens : France -> Maghreb et Maghreb -> France. La base accepte
-// n'importe quelle ville ; ces listes gardent des noms cohérents pour la recherche.
-export const FRANCE: City[] = [
-  'Paris', 'Lyon', 'Marseille', 'Toulouse', 'Nice', 'Bordeaux', 'Lille',
-  'Nantes', 'Montpellier', 'Strasbourg', 'Mulhouse', 'Sète',
-].map((name) => ({ name, country: 'France' }));
+export const COUNTRIES = COUNTRY_LIST.map((c) => c.name);
 
-export const MAGHREB: City[] = [
-  ...['Alger', 'Oran', 'Constantine', 'Annaba', 'Béjaïa', 'Tlemcen', 'Sétif'].map((name) => ({ name, country: 'Algérie' })),
-  ...['Casablanca', 'Rabat', 'Marrakech', 'Tanger', 'Fès', 'Oujda', 'Agadir', 'Nador'].map((name) => ({ name, country: 'Maroc' })),
-  ...['Tunis', 'Djerba', 'Monastir', 'Sfax', 'Enfidha'].map((name) => ({ name, country: 'Tunisie' })),
-];
-
-export const MAGHREB_COUNTRIES = ['Algérie', 'Maroc', 'Tunisie'] as const;
-export const COUNTRIES = ['France', ...MAGHREB_COUNTRIES] as const;
-export const isFrance = (country: string | null | undefined) => country === 'France';
-
-// Un trajet relie toujours la France et un pays du Maghreb : une fois un côté
-// choisi, l'autre champ ne propose que l'autre rive.
+// Une fois un côté choisi, l'autre champ ne propose que l'autre continent.
 export function otherSide<T extends { country: string }>(list: T[], picked: { country: string } | null) {
-  if (!picked) return list;
-  return list.filter((p) => isFrance(p.country) !== isFrance(picked.country));
+  const side = continentOf(picked?.country);
+  if (!side) return list;
+  return list.filter((p) => continentOf(p.country) !== side);
 }
 
 // Lieux publics suggérés pour la remise : fréquentés, faciles à trouver,

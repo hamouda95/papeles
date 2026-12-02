@@ -8,6 +8,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, gradient, space } from '@/constants/theme';
+import { useGutter } from '@/lib/layout';
 
 type Props = {
   title: string;
@@ -20,6 +21,7 @@ type Props = {
 
 export function HeroPage({ title, subtitle, right, children, refreshing, onRefresh }: Props) {
   const insets = useSafeAreaInsets();
+  const gutter = useGutter();
   useFocusEffect(
     useCallback(() => {
       setStatusBarStyle('light');
@@ -36,7 +38,7 @@ export function HeroPage({ title, subtitle, right, children, refreshing, onRefre
             <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} colors={[colors.primary]} tintColor={colors.primary} />
           ) : undefined
         }>
-        <LinearGradient colors={gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + space.md }]}>
+        <LinearGradient colors={gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + space.md, paddingHorizontal: gutter }]}>
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.md }}>
             <View style={{ flex: 1 }}>
               <Animated.Text entering={FadeInDown.duration(400)} style={styles.title}>
@@ -51,7 +53,7 @@ export function HeroPage({ title, subtitle, right, children, refreshing, onRefre
             {right}
           </View>
         </LinearGradient>
-        <View style={styles.body}>{children}</View>
+        <View style={[styles.body, { paddingHorizontal: gutter }]}>{children}</View>
       </ScrollView>
     </View>
   );

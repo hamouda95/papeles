@@ -595,7 +595,7 @@ if (has('deux_sens')) {
   ok('alerte « depuis la Tunisie vers la France » acceptée');
   await as(C, `insert into trip_alerts (to_city, to_country) values ('Lyon', 'France')`);
   await expectError('alerte France → France refusée', () => as(C, `insert into trip_alerts (from_country, to_country) values ('France', 'France')`));
-  await expectError('alerte Maroc → Tunisie refusée', () => as(C, `insert into trip_alerts (from_country, to_country) values ('Maroc', 'Tunisie')`));
+  if (!has('europe_afrique')) await expectError('alerte Maroc → Tunisie refusée', () => as(C, `insert into trip_alerts (from_country, to_country) values ('Maroc', 'Tunisie')`));
   await as(A, `insert into trips (traveler_id, from_city, from_country, to_city, to_country, travel_date, mode)
                values ('${A}','Tunis','Tunisie','Lyon','France', current_date + 6, 'avion')`);
   const n = (await as(C, `select count(*)::int as n from notifications where kind = 'alerte_trajet' and title like '%Lyon%'`)).rows[0].n;
@@ -606,4 +606,15 @@ if (has('deux_sens')) {
   m === 0 ? ok('trajet Casablanca → Paris : pas d’alerte (on attendait la Tunisie)') : fail(`notifications Casa → Paris : ${m}`);
   const s = (await as(B, `select count(*)::int as n from trip_search where from_country = 'Tunisie' and to_country = 'France'`)).rows[0].n;
   s === 1 ? ok('recherche Tunisie → France') : fail(`recherche retour : ${s}`);
+}
+if (has('europe_afrique')) {
+  console.log('  — Europe et Afrique —');
+  await db.exec(`update trips set created_at = created_at - interval '2 days'; delete from trip_alerts; update notifications set created_at = created_at - interval '2 days'`);
+  await as(C, `insert into trip_alerts (from_country, to_city, to_country) values ('Belgique', 'Dakar', 'Sénégal')`);
+  ok('alerte Belgique → Dakar acceptée');
+  await as(A, `insert into trips (traveler_id, from_city, from_country, to_city, to_country, travel_date, mode)
+               values ('${A}','Bruxelles','Belgique','Dakar','Sénégal', current_date + 6, 'avion')`);
+  const n = (await as(C, `select count(*)::int as n from notifications where kind = 'alerte_trajet' and title like '%Dakar%'`)).rows[0].n;
+  n === 1 ? ok('trajet Bruxelles → Dakar : alerte reçue') : fail(`notifications Dakar : ${n}`);
+  await expectError('pays trop long refusé', () => as(C, `insert into trip_alerts (to_country) values (repeat('x', 80))`));
 }

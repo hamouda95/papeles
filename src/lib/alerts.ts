@@ -3,8 +3,9 @@
 import { supabase } from './supabase';
 import type { TripAlert } from './types';
 
+// Raccourcis proposés dans Profil (toute l'Europe et l'Afrique restent possibles depuis Rechercher)
 export const ALERT_COUNTRIES = ['France', 'Algérie', 'Maroc', 'Tunisie'] as const;
-export type AlertCountry = (typeof ALERT_COUNTRIES)[number];
+export type AlertCountry = string;
 export type NewAlert = { from_country: AlertCountry | null; from_city: string | null; to_city: string | null; to_country: AlertCountry };
 
 export function alertLabel(a: Pick<TripAlert, 'from_city' | 'to_city' | 'to_country'> & { from_country?: string | null }) {

@@ -34,6 +34,7 @@ import { useNotifications } from '@/lib/notifications';
 import { formatDate, modeEmoji } from '@/lib/places';
 import { supabase } from '@/lib/supabase';
 import type { Message, MyRequestRow } from '@/lib/types';
+import { useGutter } from '@/lib/layout';
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_VOICE_MS = 120_000;
@@ -66,6 +67,7 @@ export default function Conversation() {
 
   const isTraveler = req?.direction === 'recue';
   const { height } = useWindowDimensions();
+  const gutter = useGutter();
   // En-tête déplié au départ seulement s'il n'y a encore aucun message
   const [expanded, setExpanded] = useState<boolean | null>(null);
   const [messagesLoaded, setMessagesLoaded] = useState(false);
@@ -319,7 +321,7 @@ export default function Conversation() {
         keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0}>
         {req ? (
           // En-tête compact (toujours visible) ; touchez-le pour déplier le détail et les actions
-          <Animated.View layout={LinearTransition.springify().damping(20)} style={{ paddingHorizontal: space.lg, paddingTop: space.sm }}>
+          <Animated.View layout={LinearTransition.springify().damping(20)} style={{ paddingHorizontal: gutter, paddingTop: space.sm }}>
             <Card style={{ padding: space.md, gap: space.xs }}>
               <PressableScale
                 onPress={() => setExpanded((v) => !v)}
@@ -384,7 +386,7 @@ export default function Conversation() {
           ref={listRef}
           data={messages}
           keyExtractor={(m) => m.id}
-          contentContainerStyle={{ padding: space.lg, gap: space.sm }}
+          contentContainerStyle={{ padding: space.lg, paddingHorizontal: gutter, gap: space.sm }}
           onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
           ListEmptyComponent={
             <Muted style={{ textAlign: 'center', marginTop: space.xl }}>

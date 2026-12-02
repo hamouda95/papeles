@@ -16,9 +16,13 @@ export default function AuthCallback() {
   const { session } = useAuth();
   const [error, setError] = useState<string | null>(null);
 
+  // Arrivé ici sans retour Google (ouverture normale de l'app) : écran de connexion tout de suite
+  const fromGoogle = !!(params.code || params.error_description || (url && /[?#&](code|access_token|error)=/.test(url)));
+
   useEffect(() => {
     if (params.code || params.error_description) completeWithParams(params).then(setError);
-    else if (url) completeSessionFromUrl(url).then(setError);
+    else if (fromGoogle && url) completeSessionFromUrl(url).then(setError);
+    else if (!session) router.replace('/connexion');
   }, [params.code, params.error_description, url]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Connecté : direction l'accueil. Sinon, après 6 s, retour à l'écran de connexion.

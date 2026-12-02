@@ -2,7 +2,7 @@ import { View } from 'react-native';
 
 import { Chip, ChipRow, Label, Muted } from '@/components/ui';
 import { space } from '@/constants/theme';
-import type { City } from '@/lib/places';
+import type { City } from '@/lib/geo';
 
 type Props = {
   label: string;

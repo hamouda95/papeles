@@ -14,9 +14,10 @@ import { colors, gradient, radius, shadow, space } from '@/constants/theme';
 import { signInWithGoogle } from '@/lib/google';
 import { extractCode, OTP_LENGTH, OTP_MAX } from '@/lib/otp';
 import { DEMO, supabase } from '@/lib/supabase';
+import { useGutter } from '@/lib/layout';
 
 const PROMISES = [
-  { icon: '✈️', text: 'Des voyageurs bénévoles partent vers l’Algérie, le Maroc et la Tunisie' },
+  { icon: '✈️', text: 'Des voyageurs bénévoles relient l’Europe et l’Afrique, dans les deux sens' },
   { icon: '🤝', text: 'Rendez-vous dans un lieu public, enveloppe ouverte' },
   { icon: '🔒', text: 'Initiales seulement, ni photo ni sexe affichés' },
   { icon: '💚', text: 'Gratuit, sans publicité' },
@@ -52,6 +53,7 @@ export default function Connexion() {
   const [error, setError] = useState<string | null>(null);
   const lastTried = useRef<string | null>(null);
   const insets = useSafeAreaInsets();
+  const gutter = useGutter(space.xl);
   const [googleLoading, setGoogleLoading] = useState(false);
 
   async function google() {
@@ -149,7 +151,7 @@ export default function Connexion() {
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.background }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>
-        <LinearGradient colors={gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + space.xl }]}>
+        <LinearGradient colors={gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + space.xl, paddingHorizontal: gutter }]}>
           <Animated.Text entering={FadeInDown.delay(80).duration(500)} style={styles.appName}>
             {APP_NAME}
           </Animated.Text>
@@ -169,7 +171,7 @@ export default function Connexion() {
           </View>
         </LinearGradient>
 
-        <Animated.View entering={FadeInDown.delay(300).springify().damping(18)} style={styles.sheet}>
+        <Animated.View entering={FadeInDown.delay(300).springify().damping(18)} style={[styles.sheet, { paddingHorizontal: gutter }]}>
         {DEMO ? (
           <Card style={{ backgroundColor: colors.warningSoft }}>
             <Muted>Démonstration, données fictives : « Continuer avec Google » ou n'importe quel e-mail puis n'importe quel code à 6 chiffres.</Muted>

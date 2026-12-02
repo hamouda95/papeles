@@ -17,6 +17,7 @@ import { formatDate } from '@/lib/places';
 import { supabase } from '@/lib/supabase';
 import type { MyRequestRow, RequestStatus } from '@/lib/types';
 import { ModeIcon } from '@/components/icons';
+import { DemoNote } from '@/components/demo-note';
 
 // Prochaine étape, en une phrase, selon qui regarde
 function nextStep(r: MyRequestRow): string | null {
@@ -121,6 +122,7 @@ export default function Demandes() {
         onChange={setTab}
       />
 
+      <DemoNote what="les demandes" />
       <ErrorText message={error} />
 
       {loading ? (

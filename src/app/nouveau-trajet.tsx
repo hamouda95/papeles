@@ -80,6 +80,14 @@ export default function NouveauTrajet() {
       setError('Choisissez votre moyen de transport.');
       return;
     }
+    if (date === today && time) {
+      const [h, m] = time.split(':').map(Number);
+      const now = new Date();
+      if (h * 60 + m < now.getHours() * 60 + now.getMinutes()) {
+        setError('Ce départ est déjà passé : vérifiez la date et l’heure.');
+        return;
+      }
+    }
     setLoading(true);
     const { error } = await supabase.from('trips').insert({
       traveler_id: session!.user.id,
@@ -128,6 +136,8 @@ export default function NouveauTrajet() {
                 onPress={() => setDate(q.iso)}
                 hapticKind="select"
                 scaleTo={0.95}
+                accessibilityRole="button"
+                accessibilityState={{ selected: date === q.iso }}
                 style={[styles.quickChip, date === q.iso && styles.quickChipOn]}>
                 <Text style={[styles.quickText, date === q.iso && { color: '#fff' }]}>{q.label}</Text>
               </PressableScale>
@@ -183,7 +193,7 @@ export default function NouveauTrajet() {
             <PressableScale onPress={() => setPages((p) => Math.max(1, p - 1))} style={styles.stepBtn} accessibilityRole="button" accessibilityLabel="Moins de pages">
               <Text style={styles.stepTxt}>−</Text>
             </PressableScale>
-            <Text style={styles.stepVal} accessibilityLiveRegion="polite" accessibilityLabel={`${pages} pages`}>
+            <Text style={styles.stepVal} accessibilityLiveRegion="polite" accessibilityLabel={`${pages} page${pages > 1 ? 's' : ''}`}>
               {pages}
             </Text>
             <PressableScale onPress={() => setPages((p) => Math.min(50, p + 1))} style={styles.stepBtn} accessibilityRole="button" accessibilityLabel="Plus de pages">
@@ -284,7 +294,7 @@ export default function NouveauTrajet() {
                       setSheet(null);
                     }}
                     accessibilityRole="button"
-                    accessibilityLabel={`${Number(hour)} heures ${Number(m)}`}
+                    accessibilityLabel={`${Number(hour)} h ${m === '00' ? 'pile' : Number(m)}`}
                     style={styles.timeCell}>
                     <Text style={styles.timeText}>{`${Number(hour)}h${m}`}</Text>
                   </PressableScale>

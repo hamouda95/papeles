@@ -13,6 +13,7 @@ import { useNotifications } from '@/lib/notifications';
 import { toIsoDate } from '@/lib/places';
 import { supabase } from '@/lib/supabase';
 import type { MyRequestRow, Trip } from '@/lib/types';
+import { DemoNote } from '@/components/demo-note';
 
 export default function MesTrajets() {
   const [trips, setTrips] = useState<Trip[]>([]);
@@ -72,6 +73,7 @@ export default function MesTrajets() {
           <Text style={styles.addText}>＋</Text>
         </PressableScale>
       }>
+      <DemoNote what="les trajets" />
       <ErrorText message={error} />
 
       {loading ? (

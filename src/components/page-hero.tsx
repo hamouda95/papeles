@@ -79,6 +79,7 @@ export function Segmented<K extends string>({
             onPress={() => onChange(o.key)}
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
+            aria-selected={on}
             style={[styles.segItem, on && styles.segOn]}>
             {o.label}
             {o.count ? <Text style={[styles.segCount, on && { color: colors.accent }]}>{`  ${o.count}`}</Text> : null}

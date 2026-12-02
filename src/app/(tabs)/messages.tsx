@@ -118,7 +118,7 @@ function ConversationRow({ r, last }: { r: MyRequestRow; last: boolean }) {
       onPress={() => router.push({ pathname: '/conversation/[requestId]', params: { requestId: r.id } })}
       scaleTo={0.985}
       accessibilityRole="button"
-      accessibilityLabel={`Conversation avec ${r.counterpart_name}${unread ? `, ${unread} non lus` : ''}`}
+      accessibilityLabel={`Conversation avec ${r.counterpart_name}${unread ? `, ${unread} non lu${unread > 1 ? 's' : ''}` : ''}`}
       style={[styles.row, !last && styles.sep]}>
       <View style={[styles.avatar, closed && { backgroundColor: colors.background }]}>
         <Text style={[styles.avatarText, closed && { color: colors.textMuted }]}>{initials}</Text>

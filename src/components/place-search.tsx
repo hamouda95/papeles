@@ -69,6 +69,19 @@ export function PlaceSearch({ icon, placeholder, places, allPlaces, excludedHint
     return scored.slice(0, 3).map((x) => x.p); // 3 suggestions à la fois
   }, [places, text]);
 
+  // Lieu tapé qui existe mais de l'autre côté (ex. « France » depuis Madrid) : on l'explique,
+  // même si d'autres suggestions apparaissent (Franceville…)
+  const sideBlocked = (() => {
+    const q = fold(text);
+    if (!q || !excludedHint || !allPlaces) return false;
+    const allowed = new Set(places.map((p) => `${p.kind}|${p.name}|${p.country}`));
+    return allPlaces.some(
+      (p) =>
+        !allowed.has(`${p.kind}|${p.name}|${p.country}`) &&
+        (fold(p.name) === q || (p.kind === 'country' && fold(p.name).startsWith(q)) || (q.length >= 4 && fold(p.name).startsWith(q))),
+    );
+  })();
+
   function pick(p: Place) {
     onChange(p);
     setText('');
@@ -134,6 +147,11 @@ export function PlaceSearch({ icon, placeholder, places, allPlaces, excludedHint
 
       {open && suggestions.length ? (
         <Animated.View entering={FadeIn.duration(120)} style={styles.list}>
+          {sideBlocked ? (
+            <Text style={[styles.sugHint, { padding: space.md, paddingBottom: space.xs, color: colors.accent }]} accessibilityLiveRegion="polite">
+              {excludedHint}
+            </Text>
+          ) : null}
           {suggestions.map((p) => (
             <Pressable
               key={`${p.kind}-${p.name}-${p.country}`}

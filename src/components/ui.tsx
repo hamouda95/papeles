@@ -59,13 +59,16 @@ type ButtonProps = {
   loading?: boolean;
   disabled?: boolean;
   style?: ViewStyle;
+  accessibilityLabel?: string;
 };
 
-export function Button({ title, onPress, variant = 'primary', loading, disabled, style }: ButtonProps) {
+export function Button({ title, onPress, variant = 'primary', loading, disabled, style, accessibilityLabel }: ButtonProps) {
   const isDisabled = disabled || loading;
   return (
     <PressableScale
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ disabled: !!isDisabled, busy: !!loading }}
       onPress={onPress}
       disabled={isDisabled}
       style={[
@@ -105,6 +108,7 @@ export function Chip({ label, selected, onPress }: { label: string; selected?: b
       scaleTo={0.94}
       accessibilityRole="button"
       accessibilityState={{ selected: !!selected }}
+      aria-selected={!!selected}
       style={[styles.chip, selected && { backgroundColor: colors.text, borderColor: colors.text }]}>
       <Text style={[styles.chipText, selected && { color: '#fff' }]}>{label}</Text>
     </PressableScale>

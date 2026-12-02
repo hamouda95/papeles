@@ -157,7 +157,11 @@ export default function Rechercher() {
   // Trajet déjà demandé : on montre la demande au lieu de rouvrir le formulaire
   function openTrip(t: TripSearchRow) {
     if (t.my_request_status) router.push({ pathname: '/demandes', params: { tab: 'envoyee' } });
-    else router.push({ pathname: '/demander/[tripId]', params: { tripId: t.id } });
+    else {
+      // Trajet proche qui n'arrive pas dans la ville cherchée : on préremplit la ville finale
+      const finalCity = dest?.kind === 'city' && dest.name !== t.to_city ? dest.name : undefined;
+      router.push({ pathname: '/demander/[tripId]', params: { tripId: t.id, ...(finalCity ? { finalCity } : {}) } });
+    }
   }
   const routeLabel = fromPlace && dest ? `${fromPlace.name} → ${dest.name}` : dest ? `la route vers ${dest.name}` : fromPlace ? `les départs de ${fromPlace.name}` : null;
 
@@ -166,9 +170,12 @@ export default function Rechercher() {
 
   const countLabel = useMemo(() => {
     if (loading) return ' ';
-    if (trips.length === 0) return 'Aucun voyageur';
+    if (trips.length === 0) {
+      const n = nearby.reduce((k, g) => k + g.trips.length, 0);
+      return n ? `${n} trajet${n > 1 ? 's' : ''} proche${n > 1 ? 's' : ''}` : 'Aucun voyageur';
+    }
     return `${trips.length} voyageur${trips.length > 1 ? 's' : ''}`;
-  }, [loading, trips.length]);
+  }, [loading, trips.length, nearby]);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -259,7 +266,7 @@ export default function Rechercher() {
                 title={routeLabel ? `Personne sur ${routeLabel} pour l'instant` : 'Aucun voyageur pour ces filtres'}
                 hint={
                   nearby.length
-                    ? 'Ces voyageurs partent tout près : vous pourriez leur remettre l’enveloppe.'
+                    ? 'Pas de voyageur sur votre route exacte. Voici les trajets les plus proches : regardez bien où se fait la remise et où arrive le voyageur.'
                     : within || mode || verifiedOnly
                       ? 'Retirez un filtre (dates, transport, vérifiés) pour voir plus de trajets.'
                       : 'Créez une alerte : on vous prévient dès qu’un voyageur publie ce trajet.'

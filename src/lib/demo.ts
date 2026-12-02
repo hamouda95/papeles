@@ -46,7 +46,7 @@ const db: Record<string, Row[]> = {
     { id: 't8', departure_time: '16:05', traveler_id: ME, from_city: 'Paris', from_country: 'France', to_city: 'Oran', to_country: 'Algérie', travel_date: iso(10), mode: 'avion', flight_number: 'AH1023', capacity_pages: 10, notes: null, status: 'ouvert' },
   ],
   requests: [
-    { id: 'r1', trip_id: 't8', sender_id: 'u5', description: 'Acte de naissance pour ma mère', pages: 2, status: 'en_attente', created_at: ago(40), updated_at: ago(40) },
+    { id: 'r1', trip_id: 't8', sender_id: 'u5', description: 'Acte de naissance pour ma mère', pages: 2, recipient_name: 'Fatiha (ma mère)', final_city: 'Oran', message: 'Elle peut venir à l’aéroport à votre arrivée.', status: 'en_attente', created_at: ago(40), updated_at: ago(40) },
     { id: 'r2', trip_id: 't2', sender_id: ME, description: 'Procuration signée + copie du livret de famille', pages: 4, status: 'acceptee', created_at: ago(60 * 26), updated_at: ago(60 * 20) },
     { id: 'r3', trip_id: 't3', sender_id: ME, description: 'Diplôme original pour une équivalence', pages: 1, status: 'en_attente', created_at: ago(90), updated_at: ago(90) },
     { id: 'r4', trip_id: 't9', sender_id: ME, description: 'Copie intégrale d’acte de mariage', pages: 2, status: 'livree', meeting_confirmed: true, meeting_place: 'Gare Part-Dieu, hall 1', meeting_at: ago(60 * 24 * 12), created_at: ago(60 * 24 * 14), updated_at: ago(60 * 24 * 8) },
@@ -88,6 +88,16 @@ const ACTIVE = ['en_attente', 'acceptee', 'remise'];
 
 // Démo : la vraie base refuse aussi argent, médicaments, etc. (modération)
 const FORBIDDEN = /(esp[eè]ces|euros?\b|€|argent|m[ée]dicament|bijou|cigarette|drogue)/i;
+const PRICE = /\d+\s*(€|eur\b|euros?\b|dinars?\b|dh\b|dirhams?\b|fcfa\b|balles\b)|€\s*\d/i;
+const HOME = /(chez\s+(moi|nous|lui|elle|eux)|domicile|mon\s+(appart|appartement|immeuble|logement)|ma\s+(maison|résidence|villa))/i;
+// Comme la vraie base : numéros, e-mails (même « at … dot com ») et pseudos masqués
+function maskContacts(t: string) {
+  return t
+    .replace(/(\+|00)?\d[\d .\-()]{6,}\d/g, '[numéro masqué]')
+    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[e-mail masqué]')
+    .replace(/[A-Za-z0-9._-]+\s*(\(at\)|\[at\]|\sat\s|\sarobase\s)\s*[A-Za-z0-9-]+\s*(\.|\sdot\s|\spoint\s)\s*[A-Za-z]{2,}/gi, '[e-mail masqué]')
+    .replace(/(^|\s)@[A-Za-z0-9._]{3,}/g, '$1[pseudo masqué]');
+}
 
 function tripSearch(): Row[] {
   const today = iso(0);
@@ -267,6 +277,8 @@ class Query implements PromiseLike<Result> {
     const now = new Date().toISOString();
     if (this.table === 'trips') {
       const p = this.payload;
+      if (p.notes && PRICE.test(p.notes)) return { data: null, error: { message: 'Papeles est gratuit : pas de prix ni de rémunération dans votre message.' } };
+      if (p.notes) p.notes = maskContacts(p.notes);
       if (db.trips.some((t) => t.traveler_id === ME && t.status !== 'annule' && t.from_city === p.from_city && t.to_city === p.to_city && t.travel_date === p.travel_date)) {
         return { data: null, error: { message: 'Doublon', code: '23505' } };
       }
@@ -278,6 +290,10 @@ class Query implements PromiseLike<Result> {
       if (db.requests.some((r) => r.trip_id === this.payload.trip_id && r.sender_id === ME && ACTIVE.includes(r.status))) {
         return { data: null, error: { message: 'Doublon', code: '23505' } };
       }
+      if (PRICE.test(`${this.payload.description ?? ''} ${this.payload.message ?? ''}`)) {
+        return { data: null, error: { message: 'Papeles est gratuit : pas de prix ni de rémunération dans votre message.' } };
+      }
+      if (this.payload.message) this.payload.message = maskContacts(this.payload.message);
       if (FORBIDDEN.test(`${this.payload.description ?? ''} ${this.payload.message ?? ''}`)) {
         return { data: null, error: { message: 'Papeles transporte uniquement des documents papier (actes, procurations, diplômes, dossiers…).' } };
       }
@@ -299,9 +315,7 @@ class Query implements PromiseLike<Result> {
       // Comme la vraie base : coordonnées masquées avant le rendez-vous confirmé
       const req = db.requests.find((x) => x.id === row.request_id);
       if (row.body && !req?.meeting_confirmed) {
-        row.body = row.body
-          .replace(/(\+|00)?\d[\d .\-()]{6,}\d/g, '[numéro masqué]')
-          .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[e-mail masqué]');
+        row.body = maskContacts(row.body);
       }
       addMessage(row);
       return { data: { ...row }, error: null };
@@ -403,7 +417,8 @@ function rpc(name: string, args: Row): Promise<Result> {
       case 'propose_meeting': {
         if (r.status !== 'acceptee') return fail('Le rendez-vous se fixe une fois la demande acceptée');
         if (new Date(args.p_at).getTime() < Date.now()) return fail('Choisissez une date à venir');
-        Object.assign(r, { meeting_place: args.p_place.trim(), meeting_at: args.p_at, meeting_proposed_by: ME, meeting_confirmed: false });
+        if (HOME.test(args.p_place)) return fail('Le rendez-vous se fait dans un lieu public (gare, aéroport, port, café…), jamais à un domicile ni à une adresse personnelle.');
+        Object.assign(r, { meeting_place: maskContacts(args.p_place.trim()), meeting_at: args.p_at, meeting_proposed_by: ME, meeting_confirmed: false });
         const d = new Date(args.p_at);
         const when = `${d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })} à ${d.getHours()}h${String(d.getMinutes()).padStart(2, '0')}`;
         system(`📍 Rendez-vous proposé : ${r.meeting_place}, le ${when}`);

@@ -53,6 +53,7 @@ export function NotificationSettings() {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
           <Text style={{ flex: 1, fontSize: 15, color: colors.text }}>Recevoir aussi les e-mails</Text>
           <Switch
+            accessibilityLabel="Recevoir aussi les alertes par e-mail"
             value={email}
             onValueChange={toggleEmail}
             trackColor={{ true: colors.primary, false: colors.border }}

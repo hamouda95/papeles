@@ -49,7 +49,41 @@ export const MEETING_SPOTS: Record<string, string[]> = {
   Monastir: ['Aéroport Monastir-Habib-Bourguiba', 'Gare de Monastir'],
   Sfax: ['Aéroport Sfax-Thyna', 'Gare de Sfax'],
   Enfidha: ['Aéroport Enfidha-Hammamet'],
+  // Europe hors France
+  Bruxelles: ['Gare du Midi, hall principal', 'Gare Centrale', 'Aéroport de Bruxelles-Zaventem'],
+  Anvers: ['Gare d’Anvers-Central'],
+  Liège: ['Gare de Liège-Guillemins'],
+  Charleroi: ['Aéroport de Charleroi', 'Gare de Charleroi-Sud'],
+  Madrid: ['Gare d’Atocha', 'Aéroport Madrid-Barajas, terminal 1'],
+  Barcelone: ['Gare de Sants', 'Aéroport El Prat, terminal 1'],
+  Algésiras: ['Port d’Algésiras, gare maritime'],
+  Milan: ['Gare centrale de Milan', 'Aéroport de Malpensa'],
+  Rome: ['Gare de Roma Termini', 'Aéroport de Fiumicino'],
+  Gênes: ['Port de Gênes, gare maritime'],
+  Londres: ['Gare de St Pancras', 'Aéroport d’Heathrow'],
+  Genève: ['Gare de Cornavin', 'Aéroport de Genève'],
+  Francfort: ['Gare centrale de Francfort', 'Aéroport de Francfort'],
+  Amsterdam: ['Gare centrale d’Amsterdam', 'Aéroport de Schiphol'],
+  // Afrique de l'Ouest et centrale
+  Dakar: ['Aéroport Blaise-Diagne', 'Gare du Train Express Régional (Dakar)', 'Place de l’Indépendance'],
+  Abidjan: ['Aéroport Félix-Houphouët-Boigny', 'Plateau, Cité administrative', 'Gare de Treichville'],
+  Bamako: ['Aéroport Modibo-Keïta', 'Grand marché de Bamako', 'Place de l’Indépendance'],
+  Ouagadougou: ['Aéroport de Ouagadougou', 'Place des Nations unies'],
+  Conakry: ['Aéroport de Conakry-Gbessia', 'Port autonome de Conakry'],
+  Niamey: ['Aéroport Diori-Hamani', 'Grand marché de Niamey'],
+  Nouakchott: ['Aéroport Oumtounsy', 'Marché Capitale'],
+  Lomé: ['Aéroport de Lomé-Tokoin', 'Grand marché de Lomé'],
+  Cotonou: ['Aéroport Cardinal-Bernardin-Gantin', 'Marché Dantokpa'],
+  Douala: ['Aéroport de Douala', 'Gare de Bessengue'],
+  Yaoundé: ['Aéroport de Yaoundé-Nsimalen', 'Poste centrale'],
+  Kinshasa: ['Aéroport de N’djili', 'Gare centrale de Kinshasa'],
+  'Le Caire': ['Aéroport du Caire, terminal 2', 'Gare Ramsès'],
 };
+
+// Ville sans lieux connus : propositions génériques (toujours des lieux publics)
+export function meetingSpotsFor(city: string) {
+  return MEETING_SPOTS[city] ?? [`Aéroport de ${city}`, `Gare principale de ${city}`];
+}
 
 export const MODES:{ value: TravelMode; label: string; emoji: string }[] = [
   { value: 'avion', label: 'Avion', emoji: '✈️' },

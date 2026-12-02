@@ -22,7 +22,9 @@ const P0 = { x: 34, y: 46 };
 const P1 = { x: 170, y: -26 };
 const P2 = { x: 286, y: 104 };
 const DURATION = 3400;
-const DESTINATIONS = ['Alger', 'Tunis', 'Casablanca', 'Oran', 'Djerba', 'Rabat'];
+// L'animation fait défiler des liaisons de toute l'Europe vers toute l'Afrique
+const ORIGINS = ['Paris', 'Bruxelles', 'Marseille', 'Madrid', 'Lyon', 'Milan'];
+const DESTINATIONS = ['Alger', 'Dakar', 'Tunis', 'Casablanca', 'Abidjan', 'Bamako'];
 
 function bezier(t: number, a: number, b: number, c: number) {
   'worklet';
@@ -129,7 +131,7 @@ export function FlightAnimation() {
         <Text style={styles.envelope}>✉️</Text>
       </Animated.View>
 
-      <Text style={[styles.label, { left: P0.x - 18, top: P0.y + 10 }]}>Paris</Text>
+      <Text style={[styles.label, { left: P0.x - 18, top: P0.y + 10 }]}>{ORIGINS[dest]}</Text>
       <Text style={[styles.label, styles.labelGold, { right: W - P2.x - 22, top: P2.y + 10 }]}>{DESTINATIONS[dest]}</Text>
     </View>
   );

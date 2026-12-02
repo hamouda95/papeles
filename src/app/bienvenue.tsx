@@ -84,6 +84,7 @@ export default function Bienvenue() {
           onPress={() => setAccepted(!accepted)}
           accessibilityRole="checkbox"
           accessibilityState={{ checked: accepted }}
+          aria-checked={accepted}
           hitSlop={8}
           style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 44 }}>
           <View

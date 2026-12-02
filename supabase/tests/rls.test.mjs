@@ -685,3 +685,32 @@ if (has('finitions')) {
                values ('${A}','Bordeaux','France','Agadir','Maroc', current_date + 30, 'avion')`);
   ok('republier après annulation possible');
 }
+if (has('moderation_contacts')) {
+  console.log('  — modération des coordonnées —');
+  await db.exec(`update trips set created_at = created_at - interval '2 days'; update requests set created_at = created_at - interval '2 days'; update messages set created_at = created_at - interval '5 minutes'`);
+  await expectError('prix dans le mot du trajet refusé', () => as(A, `insert into trips (traveler_id, from_city, from_country, to_city, to_country, travel_date, mode, notes)
+               values ('${A}','Nantes','France','Fès','Maroc', current_date + 20, 'avion', '20€ la page')`));
+  const tn = (await as(A, `insert into trips (traveler_id, from_city, from_country, to_city, to_country, travel_date, mode, notes)
+               values ('${A}','Nantes','France','Fès','Maroc', current_date + 20, 'avion', 'Appelez-moi au 06 12 34 56 78 ou insta @yacine_dz') returning id, notes`)).rows[0];
+  !/06 12/.test(tn.notes) && tn.notes.includes('[pseudo masqué]') ? ok('coordonnées masquées dans le mot du trajet') : fail(`notes : ${tn.notes}`);
+  await as(B, `insert into requests (trip_id, sender_id, description, pages, recipient_name, message)
+               values ('${tn.id}','${B}','Diplôme',1,'Samir','Écrivez-moi : samir at gmail dot com')`);
+  const rq = (await as(B, `select id, message from my_requests where trip_id = '${tn.id}'`)).rows[0];
+  rq.message.includes('[e-mail masqué]') ? ok('e-mail « at … dot com » masqué dans le mot au voyageur') : fail(`message : ${rq.message}`);
+  await as(A, `select respond_request('${rq.id}', true)`);
+  try {
+    await as(B, `select propose_meeting('${rq.id}', 'chez moi, 12 rue de la Paix, 06 12 34 56 78', ((current_date + 15) + time '18:00') at time zone 'Europe/Paris')`);
+    fail('domicile accepté comme lieu de rendez-vous');
+  } catch (e) { /lieu public/.test(e.message) ? ok('domicile refusé comme lieu de rendez-vous') : fail(`autre erreur : ${e.message}`); }
+  await as(B, `select propose_meeting('${rq.id}', 'Gare de Nantes, 27 boulevard de Stalingrad, tél 06 12 34 56 78', ((current_date + 15) + time '18:00') at time zone 'Europe/Paris')`);
+  const mp = (await as(B, `select meeting_place from my_requests where id = '${rq.id}'`)).rows[0].meeting_place;
+  mp.startsWith('Gare de Nantes, 27 boulevard') && mp.includes('[numéro masqué]') ? ok('gare avec adresse acceptée, numéro masqué') : fail(`lieu : ${mp}`);
+  const m = (await as(B, `insert into messages (request_id, author_id, body) values ('${rq.id}','${B}','mon insta @samir_92, mail samir(at)gmail.com') returning body`)).rows[0].body;
+  m.includes('[pseudo masqué]') && m.includes('[e-mail masqué]') ? ok('contournements masqués dans le chat') : fail(`chat : ${m}`);
+  await expectError('trajet déjà parti refusé', () => as(A, `insert into trips (traveler_id, from_city, from_country, to_city, to_country, travel_date, mode, departure_time)
+               values ('${A}','Nantes','France','Oujda','Maroc', (now() at time zone 'Europe/Paris')::date, 'avion', '00:00')`).then(async (r) => {
+    // à minuit et quelques, 00:00 n'est pas encore « passé de plus d'1 h » : on force l'échec du test seulement si l'heure de Paris dépasse 1 h
+    const h = (await db.query(`select extract(hour from now() at time zone 'Europe/Paris')::int h`)).rows[0].h;
+    if (h >= 1) return r; throw new Error('trop tôt pour tester');
+  }));
+}

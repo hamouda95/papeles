@@ -345,8 +345,11 @@ export default function Conversation() {
                         {req.from_city} → {req.to_city} · {formatDate(req.travel_date)}
                       </Text>
                     </View>
-                    <Text style={{ color: colors.textMuted, fontSize: 13 }} numberOfLines={1}>
-                      {isTraveler ? 'Vous portez ce document' : 'Vous envoyez ce document'} · {meetingLabel}
+                    <Text style={{ color: colors.textMuted, fontSize: 13 }} numberOfLines={2}>
+                      {isTraveler
+                        ? `À remettre à ${req.recipient_name ?? 'la personne indiquée par l’expéditeur'}${req.final_city && req.final_city !== req.to_city ? ` (${req.final_city})` : ''}`
+                        : 'Vous envoyez ce document'}{' '}
+                      · {meetingLabel}
                     </Text>
                   </View>
                   <Badge label={meetingState} tone={meetingTone} />
@@ -411,6 +414,9 @@ export default function Conversation() {
           contentContainerStyle={{ padding: space.lg, paddingHorizontal: gutter, gap: space.sm }}
           onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
           onLayout={() => listRef.current?.scrollToEnd({ animated: false })}
+          // Lecteur d'écran : les nouveaux messages sont annoncés
+          accessibilityLiveRegion="polite"
+          aria-live="polite"
           ListEmptyComponent={
             <Muted style={{ textAlign: 'center', marginTop: space.xl }}>
               {req?.status === 'annulee'

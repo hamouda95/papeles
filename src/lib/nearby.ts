@@ -23,10 +23,10 @@ export async function findNearby(from: Place | null, dest: Place | null, limit =
   const steps: { reason: string; f: Filter; when: boolean }[] = [
     { reason: `Vers ${toCity}, au départ d'une autre ville (${fromCountry})`, f: { fromCountry, toCity }, when: !!(fromCity && toCity) },
     { reason: `Depuis ${fromCity}, vers une autre ville (${toCountry})`, f: { fromCity, toCountry }, when: !!(fromCity && toCity) },
-    { reason: `${fromCountry} → ${toCountry}, autres villes`, f: { fromCountry, toCountry }, when: !!(from && dest) },
-    { reason: `Vers ${toCity}, depuis un autre pays`, f: { toCity }, when: !!(toCity && from) },
-    { reason: `Vers ${toCountry}, depuis ailleurs`, f: { toCountry }, when: !!(dest && from) },
-    { reason: `Au départ de ${fromCountry}`, f: { fromCountry }, when: !!(from && !dest) },
+    { reason: `Autres villes : ${fromCountry} → ${toCountry}`, f: { fromCountry, toCountry }, when: !!(from && dest) },
+    { reason: `Vers ${toCity}, au départ d'un autre pays`, f: { toCity }, when: !!(toCity && from) },
+    { reason: `Autres départs vers : ${toCountry}`, f: { toCountry }, when: !!(dest && from) },
+    { reason: `Départs depuis : ${fromCountry}`, f: { fromCountry }, when: !!(from && !dest) },
   ];
 
   const seen = new Set<string>();

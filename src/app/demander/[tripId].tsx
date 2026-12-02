@@ -18,13 +18,13 @@ const inDays = (n: number) => {
 };
 
 export default function Demander() {
-  const { tripId } = useLocalSearchParams<{ tripId: string }>();
+  const { tripId, finalCity: wantedCity } = useLocalSearchParams<{ tripId: string; finalCity?: string }>();
   const { session } = useAuth();
   const [trip, setTrip] = useState<TripSearchRow | null>(null);
   const [description, setDescription] = useState('');
   const [pages, setPages] = useState(1);
   const [recipient, setRecipient] = useState('');
-  const [finalCity, setFinalCity] = useState('');
+  const [finalCity, setFinalCity] = useState(wantedCity ?? '');
   const [deliverBy, setDeliverBy] = useState<string | null>(null);
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
@@ -107,6 +107,14 @@ export default function Demander() {
         </View>
       ) : null}
 
+      {trip && wantedCity && wantedCity !== trip.to_city ? (
+        <View style={[styles.handover, { backgroundColor: colors.warningSoft }]}>
+          <Text style={[styles.handoverText, { color: colors.accent }]}>
+            Ce voyageur arrive à {trip.to_city}, pas à {wantedCity} : la personne qui récupère le document devra venir à {trip.to_city}, ou le faire suivre.
+          </Text>
+        </View>
+      ) : null}
+
       <View style={{ gap: space.sm }}>
         <Label>Quel document ?</Label>
         <Input
@@ -124,11 +132,11 @@ export default function Demander() {
       <View style={{ gap: space.sm }}>
         <Label>Nombre de pages (jusqu'à {max})</Label>
         <View style={styles.stepper}>
-          <Button title="−" variant="secondary" style={styles.stepBtn} onPress={() => setPages((p) => Math.max(1, p - 1))} disabled={pages <= 1} />
-          <Text style={styles.stepValue} accessibilityLiveRegion="polite" accessibilityLabel={`${pages} pages`}>
+          <Button title="−" accessibilityLabel="Moins de pages" variant="secondary" style={styles.stepBtn} onPress={() => setPages((p) => Math.max(1, p - 1))} disabled={pages <= 1} />
+          <Text style={styles.stepValue} accessibilityLiveRegion="polite" accessibilityLabel={`${pages} page${pages > 1 ? 's' : ''}`}>
             {pages}
           </Text>
-          <Button title="+" variant="secondary" style={styles.stepBtn} onPress={() => setPages((p) => Math.min(max, p + 1))} disabled={pages >= max} />
+          <Button title="+" accessibilityLabel="Plus de pages" variant="secondary" style={styles.stepBtn} onPress={() => setPages((p) => Math.min(max, p + 1))} disabled={pages >= max} />
         </View>
       </View>
 

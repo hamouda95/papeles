@@ -53,7 +53,7 @@ function RootNavigator() {
 
       {/* Connecté avec profil complet */}
       <Stack.Protected guard={signedIn && profileComplete}>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Accueil' }} />
         <Stack.Screen name="nouveau-trajet" options={{ presentation: 'modal', title: 'Nouveau trajet' }} />
         <Stack.Screen name="demander/[tripId]" options={{ presentation: 'modal', title: 'Demander' }} />
         <Stack.Screen name="conversation/[requestId]" options={{ title: 'Conversation', headerBackTitle: 'Retour' }} />

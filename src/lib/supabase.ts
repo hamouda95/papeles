@@ -21,7 +21,8 @@ function createRealClient(): SupabaseClient {
       storage: localStorage,
       autoRefreshToken: true,
       persistSession: true,
-      detectSessionInUrl: false,
+      // Web : au retour de Google, la session est lue dans l'URL
+      detectSessionInUrl: Platform.OS === 'web',
     },
   });
 

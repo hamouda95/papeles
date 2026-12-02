@@ -8,8 +8,12 @@ import { supabase } from '@/lib/supabase';
 
 export default function Bienvenue() {
   const { session, refreshProfile, signOut } = useAuth();
-  const [firstName, setFirstName] = useState('');
-  const [lastName, setLastName] = useState('');
+  // Connexion Google : prénom et nom pré-remplis (modifiables)
+  const meta = (session?.user.user_metadata ?? {}) as { given_name?: string; family_name?: string; full_name?: string };
+  const [firstName, setFirstName] = useState((meta.given_name ?? meta.full_name?.split(' ')[0] ?? '').slice(0, 50));
+  const [lastName, setLastName] = useState(
+    (meta.family_name ?? meta.full_name?.split(' ').slice(1).join(' ') ?? '').slice(0, 50),
+  );
   const [accepted, setAccepted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -32,7 +36,7 @@ export default function Bienvenue() {
 
   return (
     <Screen>
-      <Title subtitle="Les autres utilisateurs ne verront que vos initiales tant qu'une demande n'est pas acceptée.">
+      <Title subtitle="Les autres utilisateurs ne verront que vos initiales jusqu'au rendez-vous confirmé. Ni photo, ni sexe : on choisit sur le trajet.">
         Bienvenue
       </Title>
 

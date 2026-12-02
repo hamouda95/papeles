@@ -103,8 +103,10 @@ await expectError('B ne peut pas modifier le statut directement', async () => {
 await as(A, `select respond_request('${reqId}', true)`);
 mine = await as(A, 'select * from my_requests');
 const sent = await as(B, 'select * from my_requests');
-mine.rows[0].status === 'acceptee' && mine.rows[0].counterpart_name === 'Karim S.' && sent.rows[0].counterpart_name === 'Amina B.'
-  ? ok('après acceptation : « Karim S. » et « Amina B. » se voient')
+// (avec l'anonymat jusqu'au rendez-vous, on garde les initiales après l'acceptation)
+const [nameK, nameAm] = has('anonymat_rdv') ? ['K. S.', 'A. B.'] : ['Karim S.', 'Amina B.'];
+mine.rows[0].status === 'acceptee' && mine.rows[0].counterpart_name === nameK && sent.rows[0].counterpart_name === nameAm
+  ? ok(`après acceptation : « ${nameK} » et « ${nameAm} » se voient`)
   : fail('après acceptation : ' + JSON.stringify([mine.rows, sent.rows]));
 await expectError('impossible de ré-accepter une demande déjà traitée', () => as(A, `select respond_request('${reqId}', false)`));
 
@@ -521,4 +523,27 @@ if (has('anti_abus_purge')) {
     as(A, `insert into storage.objects (bucket_id, name) values ('remises', '${rq}/tard.jpg')`));
   (await as(B, `select count(*)::int c from messages where request_id = '${rq}'`)).rows[0].c > 0
     ? ok('l’historique reste lisible après l’annulation') : fail('historique perdu');
+}
+if (has('anonymat_rdv')) {
+  console.log('  — anonymat jusqu’au rendez-vous —');
+  await db.exec(`update trips set created_at = created_at - interval '2 days'; update requests set created_at = created_at - interval '2 days'`);
+  const t = (await as(A, `insert into trips (traveler_id, from_city, from_country, to_city, to_country, travel_date, mode)
+                          values ('${A}','Lyon','France','Alger','Algérie', current_date + 12, 'avion') returning id`)).rows[0].id;
+  await as(B, `insert into requests (trip_id, sender_id, description, pages) values ('${t}','${B}','Procuration',1)`);
+  const rq = (await as(B, `select id from my_requests where trip_id = '${t}'`)).rows[0].id;
+  await as(A, `select respond_request('${rq}', true)`);
+  const nameB = (await as(B, `select counterpart_name from my_requests where id = '${rq}'`)).rows[0].counterpart_name;
+  const nameA = (await as(A, `select counterpart_name from my_requests where id = '${rq}'`)).rows[0].counterpart_name;
+  /^[A-Z]\. [A-Z]\.$/.test(nameB) && /^[A-Z]\. [A-Z]\.$/.test(nameA)
+    ? ok('après acceptation : initiales seulement des deux côtés') : fail(`noms visibles : ${nameA} / ${nameB}`);
+  const acc = (await as(B, `select title from notifications where request_id = '${rq}' and kind = 'demande_acceptee'`)).rows[0].title;
+  /^✅ [A-Z]\. [A-Z]\. accepte/.test(acc) ? ok('notification d’acceptation avec initiales') : fail(`notif : ${acc}`);
+  await as(B, `insert into messages (request_id, author_id, body) values ('${rq}','${B}','Bonjour')`);
+  const msg = (await as(A, `select title from notifications where request_id = '${rq}' and kind = 'message'`)).rows[0].title;
+  /^💬 [A-Z]\. [A-Z]\.$/.test(msg) ? ok('notification de message avec initiales avant le rendez-vous') : fail(`notif : ${msg}`);
+  await as(B, `select propose_meeting('${rq}', 'Gare Part-Dieu', ((current_date + 10) + time '18:00') at time zone 'Europe/Paris')`);
+  const at = (await as(A, `select meeting_at from my_requests where id = '${rq}'`)).rows[0].meeting_at;
+  await as(A, `select confirm_meeting('${rq}', $1::timestamptz, 'Gare Part-Dieu')`, [at]);
+  const after = (await as(B, `select counterpart_name from my_requests where id = '${rq}'`)).rows[0].counterpart_name;
+  !/^[A-Z]\. [A-Z]\.$/.test(after) ? ok('rendez-vous confirmé : le prénom apparaît pour se retrouver') : fail(`toujours initiales : ${after}`);
 }

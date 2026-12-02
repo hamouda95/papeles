@@ -77,7 +77,8 @@ function myRequests(): Row[] {
     const t = db.trips.find((x) => x.id === r.trip_id)!;
     if (r.sender_id !== ME && t.traveler_id !== ME) return [];
     const cp = profile(r.sender_id === ME ? t.traveler_id : r.sender_id);
-    const revealed = ['acceptee', 'remise', 'livree'].includes(r.status);
+    // Prénom seulement une fois le rendez-vous confirmé (comme la vraie base)
+    const revealed = !!r.meeting_confirmed || ['remise', 'livree'].includes(r.status);
     return [{
       id: r.id, trip_id: r.trip_id, description: r.description, pages: r.pages, status: r.status,
       created_at: r.created_at, updated_at: r.updated_at,
@@ -350,6 +351,11 @@ export function createDemoClient(): any {
         return { data: { subscription: { unsubscribe: () => authListeners.delete(cb) } } };
       },
       signInWithOtp: async () => ({ data: {}, error: null }),
+      // « Continuer avec Google » en démo : connexion immédiate avec un compte Gmail fictif
+      signInWithOAuth: async () => {
+        setTimeout(() => setSession({ user: { id: ME, email: 'vous@gmail.com' } }, 'SIGNED_IN'), 400);
+        return { data: { url: null }, error: null };
+      },
       verifyOtp: async ({ email, token }: { email: string; token: string }) => {
         if (!/^\d{6,8}$/.test(token)) return { data: null, error: { message: 'Code invalide' } };
         setSession({ user: { id: ME, email } }, 'SIGNED_IN');

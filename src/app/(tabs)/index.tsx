@@ -1,30 +1,30 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { setStatusBarStyle } from 'expo-status-bar';
 import { router, useFocusEffect } from 'expo-router';
+import { setStatusBarStyle } from 'expo-status-bar';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { CityPicker } from '@/components/city-picker';
+import { FilterPill, OptionSheet, type Option } from '@/components/filter-sheet';
 import { Appear, PressableScale, Skeleton } from '@/components/motion';
-import { flagOf, TripCard } from '@/components/trip-card';
-import { Button, Card, Chip, ChipRow, Empty, ErrorText } from '@/components/ui';
-import { SLOGAN } from '@/constants/brand';
+import { flagOf } from '@/components/trip-card';
+import { TripRow } from '@/components/trip-row';
+import { Button, Card, Empty, ErrorText } from '@/components/ui';
 import { colors, gradient, radius, space } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { useNotifications } from '@/lib/notifications';
-import { FRANCE, MAGHREB, toIsoDate, type City } from '@/lib/places';
+import { FRANCE, MAGHREB, MODES, toIsoDate } from '@/lib/places';
 import { supabase } from '@/lib/supabase';
-import type { TripSearchRow } from '@/lib/types';
+import type { TravelMode, TripSearchRow } from '@/lib/types';
 
 const COUNTRIES = ['Algérie', 'Maroc', 'Tunisie'] as const;
-const WHEN = [
-  { key: 'all', label: 'Toutes dates', days: null },
-  { key: 'week', label: 'Cette semaine', days: 7 },
-  { key: 'month', label: 'Ce mois-ci', days: 31 },
-] as const;
-type WhenKey = (typeof WHEN)[number]['key'];
+const WHEN: Option[] = [
+  { key: '7', label: '7 prochains jours' },
+  { key: '14', label: '14 prochains jours' },
+  { key: '31', label: '31 prochains jours' },
+];
+type Sheet = 'country' | 'from' | 'to' | 'when' | 'mode' | null;
 
 function greeting() {
   const h = new Date().getHours();
@@ -37,37 +37,49 @@ export default function Rechercher() {
   const { tripsVersion } = useNotifications();
 
   const [country, setCountry] = useState<string | null>(null);
-  const [when, setWhen] = useState<WhenKey>('all');
+  const [from, setFrom] = useState<string | null>(null);
+  const [to, setTo] = useState<string | null>(null);
+  const [within, setWithin] = useState<string | null>(null);
+  const [mode, setMode] = useState<TravelMode | null>(null);
   const [verifiedOnly, setVerifiedOnly] = useState(false);
-  const [showMore, setShowMore] = useState(false);
-  const [from, setFrom] = useState<City | null>(null);
-  const [to, setTo] = useState<City | null>(null);
+  const [sheet, setSheet] = useState<Sheet>(null);
 
   const [trips, setTrips] = useState<TripSearchRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [searching, setSearching] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const firstLoad = useRef(true);
+  const latest = useRef(0);
 
   const search = useCallback(async () => {
+    const ticket = ++latest.current; // une réponse lente ne remplace pas une plus récente
     setError(null);
-    let query = supabase.from('trip_search').select('*').eq('is_mine', false).order('travel_date').limit(60);
-    if (from) query = query.eq('from_city', from.name);
-    if (to) query = query.eq('to_city', to.name);
-    else if (country) query = query.eq('to_country', country);
-    if (verifiedOnly) query = query.eq('traveler_verified', true);
-    const days = WHEN.find((w) => w.key === when)?.days;
-    if (days) {
-      const limit = new Date();
-      limit.setDate(limit.getDate() + days);
-      query = query.lte('travel_date', toIsoDate(limit));
+    setSearching(true);
+    try {
+      let query = supabase.from('trip_search').select('*').eq('is_mine', false).order('travel_date').limit(80);
+      if (from) query = query.eq('from_city', from);
+      if (to) query = query.eq('to_city', to);
+      else if (country) query = query.eq('to_country', country);
+      if (mode) query = query.eq('mode', mode);
+      if (verifiedOnly) query = query.eq('traveler_verified', true);
+      if (within) {
+        const limit = new Date();
+        limit.setDate(limit.getDate() + Number(within));
+        query = query.lte('travel_date', toIsoDate(limit));
+      }
+      const { data, error } = await query;
+      if (ticket !== latest.current) return;
+      if (error) setError(error.message);
+      else setTrips((data ?? []) as TripSearchRow[]);
+    } catch (e) {
+      if (ticket === latest.current) setError(e instanceof Error ? e.message : 'Recherche impossible');
+    } finally {
+      if (ticket === latest.current) {
+        setLoading(false);
+        setSearching(false);
+      }
     }
-    const { data, error } = await query;
-    setLoading(false);
-    firstLoad.current = false;
-    if (error) setError(error.message);
-    else setTrips((data ?? []) as TripSearchRow[]);
-  }, [from, to, country, verifiedOnly, when]);
+  }, [from, to, country, mode, verifiedOnly, within]);
 
   // Relance à chaque retour sur l'onglet, à chaque filtre, et dès qu'un trajet change (en direct)
   useFocusEffect(
@@ -75,8 +87,6 @@ export default function Rechercher() {
       search();
     }, [search, tripsVersion]),
   );
-
-  // Texte de la barre d'état en blanc sur le dégradé, en sombre ailleurs
   useFocusEffect(
     useCallback(() => {
       setStatusBarStyle('light');
@@ -90,171 +100,201 @@ export default function Rechercher() {
     setRefreshing(false);
   }
 
-  const activeAdvanced = (from ? 1 : 0) + (to ? 1 : 0);
-  const anyFilter = !!country || when !== 'all' || verifiedOnly || activeAdvanced > 0;
+  const activeCount = [country, from, to, within, mode].filter(Boolean).length + (verifiedOnly ? 1 : 0);
   function resetFilters() {
     setCountry(null);
-    setWhen('all');
-    setVerifiedOnly(false);
     setFrom(null);
     setTo(null);
+    setWithin(null);
+    setMode(null);
+    setVerifiedOnly(false);
   }
+
+  // Options des filtres
+  const countryOptions: Option[] = COUNTRIES.map((c) => ({ key: c, label: `${flagOf(c)}  ${c}` }));
+  const fromOptions: Option[] = FRANCE.map((c) => ({ key: c.name, label: c.name }));
+  const toOptions: Option[] = (country ? MAGHREB.filter((c) => c.country === country) : MAGHREB).map((c) => ({
+    key: c.name,
+    label: c.name,
+    group: `${flagOf(c.country)} ${c.country}`,
+  }));
+  const modeOptions: Option[] = MODES.map((m) => ({ key: m.value, label: `${m.emoji}  ${m.label}` }));
+
+  const countryOfTo = to ? MAGHREB.find((c) => c.name === to)?.country : null;
+  const shownCountry = country ?? countryOfTo ?? null;
 
   const countLabel = useMemo(() => {
     if (loading) return ' ';
     if (trips.length === 0) return 'Aucun voyageur';
-    return `${trips.length} voyageur${trips.length > 1 ? 's' : ''} ${trips.length > 1 ? 'disponibles' : 'disponible'}`;
+    return `${trips.length} voyageur${trips.length > 1 ? 's' : ''}`;
   }, [loading, trips.length]);
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: colors.background }}
-      contentContainerStyle={{ paddingBottom: space.xxl * 2 }}
-      keyboardShouldPersistTaps="handled"
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor="#fff" colors={[colors.primary]} />}>
-      {/* En-tête en dégradé */}
-      <LinearGradient colors={gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + space.lg }]}>
-        <Animated.Text entering={FadeInDown.duration(500)} style={styles.hello}>
-          {greeting()}
-          {profile?.first_name ? ` ${profile.first_name}` : ''} 👋
-        </Animated.Text>
-        <Animated.Text entering={FadeInDown.delay(80).duration(500)} style={styles.heroTitle}>
-          Où va votre document ?
-        </Animated.Text>
-        <Animated.Text entering={FadeInDown.delay(160).duration(500)} style={styles.heroSub}>
-          {SLOGAN}
-        </Animated.Text>
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: space.xxl * 2 }}
+        keyboardShouldPersistTaps="handled"
+        stickyHeaderIndices={[1]}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} colors={[colors.primary]} tintColor={colors.primary} />}>
+        {/* En-tête compact en dégradé */}
+        <LinearGradient colors={gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + space.md }]}>
+          <Animated.Text entering={FadeInDown.duration(450)} style={styles.hello}>
+            {greeting()}
+            {profile?.first_name ? ` ${profile.first_name}` : ''} 👋
+          </Animated.Text>
+          <Animated.Text entering={FadeInDown.delay(80).duration(450)} style={styles.heroTitle}>
+            Où va votre document ?
+          </Animated.Text>
+        </LinearGradient>
 
-        {/* Pays de destination : gros boutons drapeaux */}
-        <Animated.View entering={FadeInDown.delay(240).duration(500)} style={styles.countries}>
-          {COUNTRIES.map((c) => {
-            const selected = country === c && !to;
-            return (
-              <PressableScale
-                key={c}
-                hapticKind="select"
-                scaleTo={0.94}
-                onPress={() => {
-                  setTo(null);
-                  setCountry(selected ? null : c);
-                }}
-                style={[styles.country, selected && styles.countrySelected]}>
-                <Text style={styles.flag}>{flagOf(c)}</Text>
-                <Text style={[styles.countryText, selected && { color: colors.primary }]}>{c}</Text>
-              </PressableScale>
-            );
-          })}
-        </Animated.View>
-      </LinearGradient>
-
-      <View style={styles.body}>
-        {/* Filtres rapides */}
-        <ChipRow>
-          {WHEN.map((w) => (
-            <Chip key={w.key} label={w.label} selected={when === w.key} onPress={() => setWhen(w.key)} />
-          ))}
-          <Chip label="✓ Vérifiés" selected={verifiedOnly} onPress={() => setVerifiedOnly((v) => !v)} />
-          <Chip
-            label={`⚙︎ Villes${activeAdvanced ? ` (${activeAdvanced})` : ''}`}
-            selected={showMore || activeAdvanced > 0}
-            onPress={() => setShowMore((v) => !v)}
-          />
-        </ChipRow>
-
-        {showMore ? (
-          <Animated.View entering={FadeInDown.springify().damping(18)}>
-            <Card>
-              <CityPicker label="Ville de départ" cities={FRANCE} value={from} onChange={setFrom} allowAny />
-              <CityPicker
-                label="Ville d'arrivée"
-                cities={country ? MAGHREB.filter((c) => c.country === country) : MAGHREB}
-                value={to}
-                onChange={setTo}
-                allowAny
-              />
-            </Card>
-          </Animated.View>
-        ) : null}
-
-        <View style={styles.resultsHeader}>
-          <Text style={styles.count}>{countLabel}</Text>
-          {anyFilter ? (
-            <Text style={styles.reset} onPress={resetFilters}>
-              Effacer les filtres
+        {/* Barre de filtres (reste en haut en défilant) */}
+        <View style={styles.filters}>
+          <View style={styles.pills}>
+            <FilterPill label="🌍 Pays" value={shownCountry ? `${flagOf(shownCountry)} ${shownCountry}` : null} onPress={() => setSheet('country')} />
+            <FilterPill label="Départ" value={from ? `De ${from}` : null} onPress={() => setSheet('from')} />
+            <FilterPill label="Arrivée" value={to ? `À ${to}` : null} onPress={() => setSheet('to')} />
+            <FilterPill label="Dates" value={within ? WHEN.find((w) => w.key === within)?.label : null} onPress={() => setSheet('when')} />
+            <FilterPill label="Transport" value={mode ? MODES.find((m) => m.value === mode)?.label : null} onPress={() => setSheet('mode')} />
+            <PressableScale
+              onPress={() => setVerifiedOnly((v) => !v)}
+              hapticKind="select"
+              scaleTo={0.95}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: verifiedOnly }}
+              style={[styles.toggle, verifiedOnly && { backgroundColor: colors.success, borderColor: colors.success }]}>
+              <Text style={[styles.toggleText, verifiedOnly && { color: '#fff' }]}>✓ Vérifiés</Text>
+            </PressableScale>
+          </View>
+          <View style={styles.resultsHeader}>
+            <Text style={styles.count}>
+              {countLabel}
+              {searching && !loading ? '  ·  …' : ''}
             </Text>
-          ) : null}
+            {activeCount > 0 ? (
+              <Text style={styles.reset} onPress={resetFilters} accessibilityRole="button">
+                Effacer ({activeCount})
+              </Text>
+            ) : null}
+          </View>
         </View>
 
-        <ErrorText message={error} />
-
-        {loading ? (
-          <View style={{ gap: space.md }}>
-            {[0, 1, 2].map((i) => (
-              <Card key={i}>
-                <View style={{ flexDirection: 'row', gap: space.md, alignItems: 'center' }}>
-                  <Skeleton height={44} width={44} style={{ borderRadius: 22 }} />
-                  <View style={{ flex: 1, gap: 6 }}>
-                    <Skeleton height={14} width="40%" />
-                    <Skeleton height={12} width="30%" />
+        <View style={{ paddingHorizontal: space.lg, gap: space.md }}>
+          <ErrorText message={error} />
+          {loading ? (
+            <Card style={{ padding: 0, gap: 0 }}>
+              {[0, 1, 2, 3].map((i) => (
+                <View key={i} style={[styles.skeletonRow, i < 3 && { borderBottomWidth: 1, borderBottomColor: colors.border }]}>
+                  <Skeleton height={56} width={54} style={{ borderRadius: radius.md }} />
+                  <View style={{ flex: 1, gap: 8 }}>
+                    <Skeleton height={16} width="70%" />
+                    <Skeleton height={12} width="45%" />
                   </View>
                 </View>
-                <Skeleton height={22} width="85%" />
-                <Skeleton height={28} width="50%" style={{ borderRadius: radius.pill }} />
+              ))}
+            </Card>
+          ) : trips.length === 0 ? (
+            <Animated.View entering={FadeIn} style={{ gap: space.md }}>
+              <Empty
+                title="Aucun voyageur pour ces filtres"
+                hint={activeCount ? 'Élargissez les filtres : la liste se met aussi à jour toute seule.' : 'Revenez bientôt : la liste se met à jour toute seule.'}
+              />
+              {activeCount ? <Button title="Voir tous les trajets" variant="secondary" onPress={resetFilters} /> : null}
+            </Animated.View>
+          ) : (
+            <Appear>
+              <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
+                {trips.map((t, i) => (
+                  <TripRow
+                    key={t.id}
+                    trip={t}
+                    last={i === trips.length - 1}
+                    onPress={() => router.push({ pathname: '/demander/[tripId]', params: { tripId: t.id } })}
+                  />
+                ))}
               </Card>
-            ))}
-          </View>
-        ) : trips.length === 0 ? (
-          <Animated.View entering={FadeIn}>
-            <Empty
-              title="Aucun voyageur pour l'instant"
-              hint={anyFilter ? 'Élargissez les filtres ou revenez plus tard : la liste se met à jour toute seule.' : 'Revenez plus tard : la liste se met à jour toute seule.'}
-            />
-            {anyFilter ? <Button title="Voir tous les trajets" variant="secondary" onPress={resetFilters} /> : null}
-          </Animated.View>
-        ) : (
-          <View style={{ gap: space.md }}>
-            {trips.map((t, i) => {
-              const ask = () => router.push({ pathname: '/demander/[tripId]', params: { tripId: t.id } });
-              return (
-                <Appear key={t.id} index={i}>
-                  <TripCard trip={t} onPress={ask} footer={<Button title={`Confier mon document à ${t.traveler_initials}`} onPress={ask} />} />
-                </Appear>
-              );
-            })}
-          </View>
-        )}
-      </View>
-    </ScrollView>
+            </Appear>
+          )}
+        </View>
+      </ScrollView>
+
+      <OptionSheet
+        visible={sheet === 'country'}
+        title="Pays d'arrivée"
+        allLabel="Tous les pays"
+        options={countryOptions}
+        selected={country}
+        onSelect={(k) => {
+          setCountry(k);
+          if (k && to && MAGHREB.find((c) => c.name === to)?.country !== k) setTo(null);
+        }}
+        onClose={() => setSheet(null)}
+      />
+      <OptionSheet
+        visible={sheet === 'from'}
+        title="Ville de départ (France)"
+        allLabel="Toutes les villes"
+        options={fromOptions}
+        selected={from}
+        onSelect={setFrom}
+        onClose={() => setSheet(null)}
+        searchable
+      />
+      <OptionSheet
+        visible={sheet === 'to'}
+        title="Ville d'arrivée"
+        allLabel={country ? `Tout le pays (${country})` : 'Toutes les villes'}
+        options={toOptions}
+        selected={to}
+        onSelect={setTo}
+        onClose={() => setSheet(null)}
+        searchable
+      />
+      <OptionSheet
+        visible={sheet === 'when'}
+        title="Quand part le voyageur ?"
+        allLabel="Toutes les dates"
+        options={WHEN}
+        selected={within}
+        onSelect={setWithin}
+        onClose={() => setSheet(null)}
+      />
+      <OptionSheet
+        visible={sheet === 'mode'}
+        title="Moyen de transport"
+        allLabel="Tous"
+        options={modeOptions}
+        selected={mode}
+        onSelect={(k) => setMode(k as TravelMode | null)}
+        onClose={() => setSheet(null)}
+      />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  hero: {
+  hero: { paddingHorizontal: space.lg, paddingBottom: space.lg, gap: 2 },
+  hello: { color: 'rgba(255,255,255,0.88)', fontSize: 15, fontWeight: '600' },
+  heroTitle: { color: '#fff', fontSize: 26, fontWeight: '800', letterSpacing: -0.5 },
+  filters: {
+    backgroundColor: colors.background,
     paddingHorizontal: space.lg,
-    paddingBottom: space.xl,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
-    gap: space.xs,
+    paddingTop: space.md,
+    paddingBottom: space.sm,
+    gap: space.sm,
   },
-  hello: { color: 'rgba(255,255,255,0.85)', fontSize: 16, fontWeight: '600' },
-  heroTitle: { color: '#fff', fontSize: 30, fontWeight: '800', letterSpacing: -0.6 },
-  heroSub: { color: 'rgba(255,255,255,0.8)', fontSize: 14, fontStyle: 'italic' },
-  countries: { flexDirection: 'row', gap: space.sm, marginTop: space.lg },
-  country: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 4,
-    paddingVertical: space.md,
-    borderRadius: radius.lg,
-    backgroundColor: 'rgba(255,255,255,0.16)',
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  toggle: {
+    minHeight: 40,
+    paddingHorizontal: 14,
+    justifyContent: 'center',
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.25)',
+    borderColor: colors.border,
   },
-  countrySelected: { backgroundColor: '#fff', borderColor: '#fff' },
-  flag: { fontSize: 28 },
-  countryText: { color: '#fff', fontWeight: '700', fontSize: 14 },
-  body: { padding: space.lg, gap: space.lg },
-  resultsHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
-  count: { fontSize: 18, fontWeight: '800', color: colors.text },
-  reset: { fontSize: 14, fontWeight: '600', color: colors.primary },
+  toggleText: { fontSize: 14, fontWeight: '700', color: colors.text },
+  resultsHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingTop: space.xs },
+  count: { fontSize: 17, fontWeight: '800', color: colors.text },
+  reset: { fontSize: 14, fontWeight: '700', color: colors.primary, paddingVertical: space.xs },
+  skeletonRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md },
 });

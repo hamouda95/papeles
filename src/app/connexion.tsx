@@ -1,13 +1,40 @@
 import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, KeyboardAvoidingView, Platform, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { AppState, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Animated, { FadeInDown } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, Card, ErrorText, Input, Label, Muted, Screen, Title } from '@/components/ui';
-import { APP_NAME, PITCH, SLOGAN } from '@/constants/brand';
-import { colors, space } from '@/constants/theme';
+import { PressableScale } from '@/components/motion';
+import { Button, Card, ErrorText, Input, Label, Muted } from '@/components/ui';
+import { APP_NAME, SLOGAN } from '@/constants/brand';
+import { colors, gradient, radius, shadow, space } from '@/constants/theme';
+import { signInWithGoogle } from '@/lib/google';
 import { extractCode, OTP_LENGTH, OTP_MAX } from '@/lib/otp';
 import { DEMO, supabase } from '@/lib/supabase';
+
+const PROMISES = [
+  { icon: '✈️', text: 'Des voyageurs bénévoles partent vers l’Algérie, le Maroc et la Tunisie' },
+  { icon: '🤝', text: 'Rendez-vous dans un lieu public, enveloppe ouverte' },
+  { icon: '🔒', text: 'Initiales seulement, ni photo ni sexe affichés' },
+  { icon: '💚', text: 'Gratuit, sans publicité' },
+];
+
+// Bouton « Continuer avec Google », aux couleurs recommandées par Google
+function GoogleButton({ onPress, loading }: { onPress: () => void; loading: boolean }) {
+  return (
+    <PressableScale
+      onPress={onPress}
+      disabled={loading}
+      accessibilityRole="button"
+      accessibilityLabel="Continuer avec Google"
+      style={[styles.google, loading && { opacity: 0.6 }]}>
+      <Text style={styles.googleG}>G</Text>
+      <Text style={styles.googleText}>{loading ? 'Connexion…' : 'Continuer avec Google'}</Text>
+    </PressableScale>
+  );
+}
 
 // Connexion sans mot de passe : on reçoit un code à 6 chiffres par e-mail.
 // Pour simplifier la saisie :
@@ -23,6 +50,17 @@ export default function Connexion() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const lastTried = useRef<string | null>(null);
+  const insets = useSafeAreaInsets();
+  const [googleLoading, setGoogleLoading] = useState(false);
+
+  async function google() {
+    setError(null);
+    setGoogleLoading(true);
+    const message = await signInWithGoogle();
+    setGoogleLoading(false);
+    if (message) setError(message);
+    // Si OK, le layout racine bascule automatiquement vers l'écran suivant.
+  }
   const pasted = useRef(false); // un code collé est complet, quelle que soit sa longueur
 
   async function sendCode() {
@@ -108,19 +146,43 @@ export default function Connexion() {
   }, [step, pasteFromClipboard]);
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Screen>
-        <View style={{ height: space.xxl }} />
-        <Title subtitle={SLOGAN}>{APP_NAME}</Title>
-        <Muted>{PITCH}</Muted>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.background }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>
+        <LinearGradient colors={gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + space.xl }]}>
+          <Animated.View entering={FadeInDown.duration(500)} style={styles.logo}>
+            <Text style={{ fontSize: 34 }}>✉️</Text>
+          </Animated.View>
+          <Animated.Text entering={FadeInDown.delay(80).duration(500)} style={styles.appName}>
+            {APP_NAME}
+          </Animated.Text>
+          <Animated.Text entering={FadeInDown.delay(160).duration(500)} style={styles.slogan}>
+            {SLOGAN}
+          </Animated.Text>
+          <View style={{ gap: space.sm, marginTop: space.lg, alignSelf: 'stretch' }}>
+            {PROMISES.map((p, i) => (
+              <Animated.View key={p.text} entering={FadeInDown.delay(240 + i * 70).duration(450)} style={styles.promise}>
+                <Text style={{ fontSize: 18 }}>{p.icon}</Text>
+                <Text style={styles.promiseText}>{p.text}</Text>
+              </Animated.View>
+            ))}
+          </View>
+        </LinearGradient>
+
+        <Animated.View entering={FadeInDown.delay(300).springify().damping(18)} style={styles.sheet}>
         {DEMO ? (
-          <Card style={{ backgroundColor: colors.warningSoft, borderColor: colors.warningSoft }}>
-            <Muted>Version de démonstration, données fictives : saisissez n'importe quel e-mail, puis n'importe quel code à 6 chiffres.</Muted>
+          <Card style={{ backgroundColor: colors.warningSoft }}>
+            <Muted>Démonstration, données fictives : « Continuer avec Google » ou n'importe quel e-mail puis n'importe quel code à 6 chiffres.</Muted>
           </Card>
         ) : null}
 
         {step === 'email' ? (
           <View style={{ gap: space.md }}>
+            <GoogleButton onPress={google} loading={googleLoading} />
+            <View style={styles.divider}>
+              <View style={styles.rule} />
+              <Muted>ou avec votre e-mail</Muted>
+              <View style={styles.rule} />
+            </View>
             <Label>Votre adresse e-mail</Label>
             <Input
               value={email}
@@ -132,7 +194,11 @@ export default function Connexion() {
               textContentType="emailAddress"
             />
             <ErrorText message={error} />
-            <Button title="Recevoir un code" onPress={sendCode} loading={loading} />
+            <Button title="Recevoir un code par e-mail" variant="secondary" onPress={sendCode} loading={loading} />
+            <Muted style={{ textAlign: 'center', fontSize: 13 }}>
+              Pas de mot de passe : vous recevez un code à 6 chiffres. En continuant, vous acceptez les règles de
+              Papeles.
+            </Muted>
           </View>
         ) : (
           <View style={{ gap: space.md }}>
@@ -144,7 +210,7 @@ export default function Connexion() {
             <Input
               value={code}
               onChangeText={onChangeCode}
-              placeholder="123456"
+              placeholder="• • • • • •"
               keyboardType="number-pad"
               autoComplete="one-time-code"
               textContentType="oneTimeCode"
@@ -186,7 +252,63 @@ export default function Connexion() {
             <Button title="Changer d'adresse" variant="secondary" onPress={() => setStep('email')} />
           </View>
         )}
-      </Screen>
+        </Animated.View>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
+
+const styles = StyleSheet.create({
+  hero: {
+    paddingHorizontal: space.xl,
+    paddingBottom: space.xxl + space.lg,
+    alignItems: 'center',
+    gap: space.xs,
+  },
+  logo: {
+    width: 72,
+    height: 72,
+    borderRadius: 24,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: space.sm,
+  },
+  appName: { color: '#fff', fontSize: 38, fontWeight: '800', letterSpacing: -1 },
+  slogan: { color: '#fff', fontSize: 16, fontStyle: 'italic', textAlign: 'center', opacity: 0.95 },
+  promise: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    backgroundColor: 'rgba(0,0,0,0.12)',
+    borderRadius: radius.md,
+    paddingVertical: space.sm,
+    paddingHorizontal: space.md,
+  },
+  promiseText: { color: '#fff', fontSize: 15, fontWeight: '600', flex: 1 },
+  sheet: {
+    marginTop: -space.xl,
+    backgroundColor: colors.background,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    padding: space.xl,
+    gap: space.md,
+    flexGrow: 1,
+  },
+  google: {
+    minHeight: 54,
+    borderRadius: radius.pill,
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: '#DADCE0',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.md,
+    ...shadow.card,
+  },
+  googleG: { fontSize: 22, fontWeight: '900', color: '#4285F4' },
+  googleText: { fontSize: 16, fontWeight: '700', color: '#1F1F1F' },
+  divider: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginVertical: space.xs },
+  rule: { flex: 1, height: 1, backgroundColor: colors.border },
+});

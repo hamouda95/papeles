@@ -35,7 +35,7 @@ export default function Profil() {
             {profile?.verified ? <Badge label="Identité vérifiée" tone="success" /> : <Badge label="Identité non vérifiée" tone="warning" />}
           </View>
         </View>
-        <Muted>Les autres utilisateurs voient seulement « {profile?.initials} » tant qu'une demande n'est pas acceptée.</Muted>
+        <Muted>Les autres utilisateurs voient seulement « {profile?.initials} » jusqu'au rendez-vous confirmé.</Muted>
         {!profile?.verified ? (
           <Button title="🪪 Vérifier mon identité" onPress={() => router.push('/verification')} />
         ) : null}
@@ -55,6 +55,10 @@ export default function Profil() {
         <Muted>• Documents papier uniquement, enveloppe ouverte.</Muted>
         <Muted>• Aucune contrepartie pour le voyageur.</Muted>
         <Muted>• En cas de doute sur le contenu : refusez.</Muted>
+        <Muted>
+          • Ni photo ni sexe : on choisit sur le trajet, pas sur la personne. Seules les initiales sont visibles ; le
+          prénom apparaît une fois le rendez-vous confirmé, pour se retrouver.
+        </Muted>
       </Card>
 
       <Card>

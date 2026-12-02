@@ -1,0 +1,159 @@
+// Champ de recherche de lieu « à la Google Flights » : on commence à taper,
+// les villes (et les pays, pour l'arrivée) sont suggérées en dessous.
+// Insensible aux accents et aux majuscules : « bejaia » trouve « Béjaïa ».
+import { type ComponentRef, useMemo, useRef, useState } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
+
+import { colors, radius, space } from '@/constants/theme';
+
+export type Place = { kind: 'city' | 'country'; name: string; country: string };
+
+const fold = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .trim();
+
+type Props = {
+  icon: string;
+  placeholder: string;
+  places: Place[];
+  value: Place | null;
+  onChange: (p: Place | null) => void;
+  flagOf: (country: string) => string;
+};
+
+export function PlaceSearch({ icon, placeholder, places, value, onChange, flagOf }: Props) {
+  const [text, setText] = useState('');
+  const [open, setOpen] = useState(false);
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
+
+  const suggestions = useMemo(() => {
+    const q = fold(text);
+    const scored = places
+      .map((p) => {
+        const name = fold(p.name);
+        const country = fold(p.country);
+        let score = -1;
+        if (!q) score = p.kind === 'country' ? 3 : 1;
+        else if (name.startsWith(q)) score = p.kind === 'country' ? 5 : 4;
+        else if (name.includes(q)) score = 2;
+        else if (p.kind === 'city' && country.startsWith(q)) score = 1;
+        return { p, score };
+      })
+      .filter((x) => x.score >= 0)
+      .sort((a, b) => b.score - a.score);
+    return scored.slice(0, q ? 7 : 8).map((x) => x.p);
+  }, [places, text]);
+
+  function pick(p: Place) {
+    onChange(p);
+    setText('');
+    setOpen(false);
+    input.current?.blur();
+  }
+
+  // Met en gras la partie tapée dans la suggestion
+  function highlight(name: string) {
+    const q = fold(text);
+    const i = q ? fold(name).indexOf(q) : -1;
+    if (i < 0) return <Text style={styles.sugName}>{name}</Text>;
+    return (
+      <Text style={styles.sugName}>
+        {name.slice(0, i)}
+        <Text style={{ fontWeight: '900', color: colors.primary }}>{name.slice(i, i + q.length)}</Text>
+        {name.slice(i + q.length)}
+      </Text>
+    );
+  }
+
+  const shown = value ? (value.kind === 'country' ? `${value.name} (toutes les villes)` : value.name) : '';
+
+  return (
+    <View>
+      <View style={[styles.field, open && styles.fieldFocused]}>
+        <Text style={styles.icon}>{icon}</Text>
+        <TextInput
+          ref={input}
+          value={open ? text : shown}
+          onChangeText={(t) => {
+            setText(t);
+            setOpen(true);
+          }}
+          onFocus={() => {
+            setText('');
+            setOpen(true);
+          }}
+          onBlur={() => setTimeout(() => setOpen(false), 150)}
+          placeholder={value && open ? shown : placeholder}
+          placeholderTextColor={colors.textMuted}
+          autoCorrect={false}
+          autoCapitalize="words"
+          returnKeyType="search"
+          onSubmitEditing={() => suggestions[0] && pick(suggestions[0])}
+          style={styles.input}
+          accessibilityLabel={placeholder}
+        />
+        {value && !open ? (
+          <Pressable onPress={() => onChange(null)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Effacer">
+            <Text style={styles.clear}>✕</Text>
+          </Pressable>
+        ) : null}
+      </View>
+
+      {open && suggestions.length ? (
+        <Animated.View entering={FadeIn.duration(120)} style={styles.list}>
+          {suggestions.map((p) => (
+            <Pressable
+              key={`${p.kind}-${p.name}`}
+              onPress={() => pick(p)}
+              style={({ pressed }) => [styles.sug, pressed && { backgroundColor: colors.background }]}
+              accessibilityRole="button">
+              <Text style={styles.sugIcon}>{p.kind === 'country' ? flagOf(p.country) || '🌍' : '📍'}</Text>
+              <View style={{ flex: 1 }}>
+                {highlight(p.name)}
+                <Text style={styles.sugHint}>{p.kind === 'country' ? 'Toutes les villes du pays' : p.country}</Text>
+              </View>
+            </Pressable>
+          ))}
+        </Animated.View>
+      ) : open && text ? (
+        <View style={styles.list}>
+          <Text style={[styles.sugHint, { padding: space.md }]}>Aucune ville ne correspond à « {text} »</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  field: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    minHeight: 50,
+    paddingHorizontal: space.md,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+  },
+  fieldFocused: { borderColor: colors.primary },
+  icon: { fontSize: 18 },
+  input: { flex: 1, fontSize: 16, fontWeight: '700', color: colors.text, paddingVertical: 12, outlineStyle: 'none' } as object,
+  clear: { fontSize: 16, color: colors.textMuted, fontWeight: '700', paddingHorizontal: 4 },
+  list: {
+    marginTop: 6,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    overflow: 'hidden',
+  },
+  sug: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.md, paddingVertical: 10 },
+  sugIcon: { fontSize: 18, width: 26, textAlign: 'center' },
+  sugName: { fontSize: 16, fontWeight: '600', color: colors.text },
+  sugHint: { fontSize: 12, color: colors.textMuted },
+});

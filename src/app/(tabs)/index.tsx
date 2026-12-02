@@ -7,6 +7,7 @@ import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FilterPill, OptionSheet, type Option } from '@/components/filter-sheet';
+import { PlaceSearch, type Place } from '@/components/place-search';
 import { Appear, PressableScale, Skeleton } from '@/components/motion';
 import { flagOf } from '@/components/trip-card';
 import { TripRow } from '@/components/trip-row';
@@ -24,7 +25,14 @@ const WHEN: Option[] = [
   { key: '14', label: '14 prochains jours' },
   { key: '31', label: '31 prochains jours' },
 ];
-type Sheet = 'country' | 'from' | 'to' | 'when' | 'mode' | null;
+type Sheet = 'when' | 'mode' | null;
+
+// Lieux proposés dans les champs de recherche
+const FROM_PLACES: Place[] = FRANCE.map((c) => ({ kind: 'city', name: c.name, country: c.country }));
+const TO_PLACES: Place[] = [
+  ...COUNTRIES.map((c): Place => ({ kind: 'country', name: c, country: c })),
+  ...MAGHREB.map((c): Place => ({ kind: 'city', name: c.name, country: c.country })),
+];
 
 function greeting() {
   const h = new Date().getHours();
@@ -36,9 +44,11 @@ export default function Rechercher() {
   const { profile } = useAuth();
   const { tripsVersion } = useNotifications();
 
-  const [country, setCountry] = useState<string | null>(null);
-  const [from, setFrom] = useState<string | null>(null);
-  const [to, setTo] = useState<string | null>(null);
+  const [fromPlace, setFromPlace] = useState<Place | null>(null);
+  const [dest, setDest] = useState<Place | null>(null);
+  const from = fromPlace?.name ?? null;
+  const to = dest?.kind === 'city' ? dest.name : null;
+  const country = dest?.kind === 'country' ? dest.name : null;
   const [within, setWithin] = useState<string | null>(null);
   const [mode, setMode] = useState<TravelMode | null>(null);
   const [verifiedOnly, setVerifiedOnly] = useState(false);
@@ -100,28 +110,17 @@ export default function Rechercher() {
     setRefreshing(false);
   }
 
-  const activeCount = [country, from, to, within, mode].filter(Boolean).length + (verifiedOnly ? 1 : 0);
+  const activeCount = [dest, fromPlace, within, mode].filter(Boolean).length + (verifiedOnly ? 1 : 0);
   function resetFilters() {
-    setCountry(null);
-    setFrom(null);
-    setTo(null);
+    setFromPlace(null);
+    setDest(null);
     setWithin(null);
     setMode(null);
     setVerifiedOnly(false);
   }
 
   // Options des filtres
-  const countryOptions: Option[] = COUNTRIES.map((c) => ({ key: c, label: `${flagOf(c)}  ${c}` }));
-  const fromOptions: Option[] = FRANCE.map((c) => ({ key: c.name, label: c.name }));
-  const toOptions: Option[] = (country ? MAGHREB.filter((c) => c.country === country) : MAGHREB).map((c) => ({
-    key: c.name,
-    label: c.name,
-    group: `${flagOf(c.country)} ${c.country}`,
-  }));
   const modeOptions: Option[] = MODES.map((m) => ({ key: m.value, label: `${m.emoji}  ${m.label}` }));
-
-  const countryOfTo = to ? MAGHREB.find((c) => c.name === to)?.country : null;
-  const shownCountry = country ?? countryOfTo ?? null;
 
   const countLabel = useMemo(() => {
     if (loading) return ' ';
@@ -134,7 +133,6 @@ export default function Rechercher() {
       <ScrollView
         contentContainerStyle={{ paddingBottom: space.xxl * 2 }}
         keyboardShouldPersistTaps="handled"
-        stickyHeaderIndices={[1]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} colors={[colors.primary]} tintColor={colors.primary} />}>
         {/* En-tête compact en dégradé */}
         <LinearGradient colors={gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + space.md }]}>
@@ -147,12 +145,13 @@ export default function Rechercher() {
           </Animated.Text>
         </LinearGradient>
 
-        {/* Barre de filtres (reste en haut en défilant) */}
+        {/* Recherche façon Google Flights : on tape, les villes sont suggérées */}
         <View style={styles.filters}>
+          <View style={styles.searchCard}>
+            <PlaceSearch icon="🛫" placeholder="D'où ? (ville en France)" places={FROM_PLACES} value={fromPlace} onChange={setFromPlace} flagOf={flagOf} />
+            <PlaceSearch icon="🛬" placeholder="Où va le document ? (ville ou pays)" places={TO_PLACES} value={dest} onChange={setDest} flagOf={flagOf} />
+          </View>
           <View style={styles.pills}>
-            <FilterPill label="🌍 Pays" value={shownCountry ? `${flagOf(shownCountry)} ${shownCountry}` : null} onPress={() => setSheet('country')} />
-            <FilterPill label="Départ" value={from ? `De ${from}` : null} onPress={() => setSheet('from')} />
-            <FilterPill label="Arrivée" value={to ? `À ${to}` : null} onPress={() => setSheet('to')} />
             <FilterPill label="Dates" value={within ? WHEN.find((w) => w.key === within)?.label : null} onPress={() => setSheet('when')} />
             <FilterPill label="Transport" value={mode ? MODES.find((m) => m.value === mode)?.label : null} onPress={() => setSheet('mode')} />
             <PressableScale
@@ -218,38 +217,6 @@ export default function Rechercher() {
       </ScrollView>
 
       <OptionSheet
-        visible={sheet === 'country'}
-        title="Pays d'arrivée"
-        allLabel="Tous les pays"
-        options={countryOptions}
-        selected={country}
-        onSelect={(k) => {
-          setCountry(k);
-          if (k && to && MAGHREB.find((c) => c.name === to)?.country !== k) setTo(null);
-        }}
-        onClose={() => setSheet(null)}
-      />
-      <OptionSheet
-        visible={sheet === 'from'}
-        title="Ville de départ (France)"
-        allLabel="Toutes les villes"
-        options={fromOptions}
-        selected={from}
-        onSelect={setFrom}
-        onClose={() => setSheet(null)}
-        searchable
-      />
-      <OptionSheet
-        visible={sheet === 'to'}
-        title="Ville d'arrivée"
-        allLabel={country ? `Tout le pays (${country})` : 'Toutes les villes'}
-        options={toOptions}
-        selected={to}
-        onSelect={setTo}
-        onClose={() => setSheet(null)}
-        searchable
-      />
-      <OptionSheet
         visible={sheet === 'when'}
         title="Quand part le voyageur ?"
         allLabel="Toutes les dates"
@@ -272,7 +239,19 @@ export default function Rechercher() {
 }
 
 const styles = StyleSheet.create({
-  hero: { paddingHorizontal: space.lg, paddingBottom: space.lg, gap: 2 },
+  hero: { paddingHorizontal: space.lg, paddingBottom: space.xl + space.lg, gap: 2 },
+  searchCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.xl,
+    padding: space.md,
+    gap: space.sm,
+    marginTop: -space.xl - space.lg,
+    shadowColor: '#0B3B38',
+    shadowOpacity: 0.1,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 4,
+  },
   hello: { color: 'rgba(255,255,255,0.88)', fontSize: 15, fontWeight: '600' },
   heroTitle: { color: '#fff', fontSize: 26, fontWeight: '800', letterSpacing: -0.5 },
   filters: {

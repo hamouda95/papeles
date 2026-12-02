@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import { PressableScale } from '@/components/motion';
 import { Card, Muted } from '@/components/ui';
@@ -22,7 +22,9 @@ type TripLike = {
 };
 
 const FLAGS: Record<string, string> = { France: '🇫🇷', Algérie: '🇩🇿', Maroc: '🇲🇦', Tunisie: '🇹🇳' };
-export const flagOf = (country?: string) => (country ? (FLAGS[country] ?? '') : '');
+// Windows n'affiche pas les drapeaux emoji (il écrit « DZ », « TN ») : on les omet
+const NO_FLAGS = Platform.OS === 'web' && typeof navigator !== 'undefined' && /Windows/i.test(navigator.userAgent);
+export const flagOf = (country?: string) => (country && !NO_FLAGS ? (FLAGS[country] ?? '') : '');
 
 // « Aujourd'hui », « Demain », « Dans 3 j » ou rien au-delà d'une semaine
 function relativeDay(iso: string) {

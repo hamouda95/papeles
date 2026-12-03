@@ -9,6 +9,7 @@ import { colors, radius, space } from '@/constants/theme';
 import { confirmAction, toast } from '@/lib/confirm';
 import { supabase } from '@/lib/supabase';
 import type { MyRequestRow } from '@/lib/types';
+import { Ban, Flag, LockOpen, Mail, type LucideIcon } from '@/components/lucide';
 
 const REASONS = [
   { key: 'comportement', label: 'Comportement déplacé' },
@@ -98,13 +99,13 @@ export function SafetyMenu({
     <BottomSheet visible={visible} title={mode === 'menu' ? req.counterpart_name : 'Que se passe-t-il ?'} onClose={close}>
       {mode === 'menu' ? (
         <View style={{ gap: space.xs }}>
-          <Row glyph="🚩" label="Signaler" hint="L'équipe examine chaque signalement" onPress={() => setMode('report')} />
+          <Row icon={Flag} label="Signaler" hint="L'équipe examine chaque signalement" onPress={() => setMode('report')} />
           {req.counterpart_blocked ? (
-            <Row glyph="🔓" label="Débloquer" onPress={unblock} />
+            <Row icon={LockOpen} label="Débloquer" onPress={unblock} />
           ) : (
-            <Row glyph="⛔" label="Bloquer" hint="Ne plus voir ses trajets ni recevoir ses demandes" danger onPress={block} />
+            <Row icon={Ban} label="Bloquer" hint="Ne plus voir ses trajets ni recevoir ses demandes" danger onPress={block} />
           )}
-          <Row glyph="✉️" label="Écrire à l'équipe Papeles" onPress={mail} />
+          <Row icon={Mail} label="Écrire à l'équipe Papeles" onPress={mail} />
         </View>
       ) : (
         <View style={{ gap: space.sm }}>
@@ -133,7 +134,7 @@ export function SafetyMenu({
   );
 }
 
-function Row({ glyph, label, hint, danger, onPress }: { glyph: string; label: string; hint?: string; danger?: boolean; onPress: () => void }) {
+function Row({ icon: Icon, label, hint, danger, onPress }: { icon: LucideIcon; label: string; hint?: string; danger?: boolean; onPress: () => void }) {
   return (
     <PressableScale
       onPress={() => {
@@ -143,7 +144,7 @@ function Row({ glyph, label, hint, danger, onPress }: { glyph: string; label: st
       scaleTo={0.98}
       accessibilityRole="button"
       style={styles.row}>
-      <Text style={{ fontSize: 20 }}>{glyph}</Text>
+      <Icon size={20} color={danger ? colors.danger : colors.text} strokeWidth={2} aria-hidden />
       <View style={{ flex: 1 }}>
         <Text style={[styles.rowLabel, danger && { color: colors.danger }]}>{label}</Text>
         {hint ? <Text style={styles.rowHint}>{hint}</Text> : null}

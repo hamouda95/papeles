@@ -2,9 +2,9 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 
-import { PressableScale } from '@/components/motion';
+import { anim, PressableScale } from '@/components/motion';
 import { flagOf } from '@/components/trip-card';
 import { Card, ErrorText, Label, Muted } from '@/components/ui';
 import { colors, radius, space } from '@/constants/theme';
@@ -48,7 +48,7 @@ export function AlertsCard() {
     setError(null);
     const err = await createAlert({ from_country: null, from_city: null, to_city: null, to_country: country });
     if (err) return setError(err);
-    toast(`Alerte créée : vers ${country} 🔔`);
+    toast(`Alerte créée : vers ${country}`);
     load();
   }
 
@@ -64,7 +64,7 @@ export function AlertsCard() {
       {alerts && alerts.length > 0 ? (
         <View style={{ gap: space.xs }}>
           {alerts.map((a) => (
-            <Animated.View key={a.id} entering={FadeIn} exiting={FadeOut} layout={LinearTransition} style={styles.row}>
+            <Animated.View key={a.id} entering={anim.in()} exiting={anim.out()} layout={anim.layout()} style={styles.row}>
               <Text style={styles.label} numberOfLines={1}>
                 {flagOf(a.to_country)} {alertLabel(a)}
               </Text>
@@ -85,7 +85,7 @@ export function AlertsCard() {
         ))}
       </View>
       {removed ? (
-        <Animated.View entering={FadeIn} style={[styles.row, { paddingRight: space.md }]}>
+        <Animated.View entering={anim.in()} style={[styles.row, { paddingRight: space.md }]}>
           <Text style={[styles.label, { color: colors.textMuted, fontWeight: '600' }]} numberOfLines={1}>
             Alerte supprimée
           </Text>

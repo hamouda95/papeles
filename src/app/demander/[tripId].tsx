@@ -8,6 +8,7 @@ import { colors, radius, space } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { toast } from '@/lib/confirm';
 import { clearDraft, loadDraft, saveDraft } from '@/lib/draft';
+import { MapPin } from '@/components/lucide';
 import { formatDateLong, toIsoDate } from '@/lib/places';
 import { supabase } from '@/lib/supabase';
 import type { TripSearchRow } from '@/lib/types';
@@ -129,9 +130,10 @@ export default function Demander() {
       ) : null}
 
       {trip ? (
-        <View style={styles.handover}>
-          <Text style={styles.handoverText}>
-            📍 Vous remettez l'enveloppe au voyageur à <Text style={{ fontWeight: '800' }}>{trip.from_city}</Text>, avant son départ.
+        <View style={[styles.handover, { flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' }]}>
+          <MapPin size={18} color={colors.primary} style={{ marginTop: 1 }} aria-hidden />
+          <Text style={[styles.handoverText, { flex: 1 }]}>
+            Vous remettez l'enveloppe au voyageur à <Text style={{ fontWeight: '800' }}>{trip.from_city}</Text>, avant son départ.
           </Text>
         </View>
       ) : null}

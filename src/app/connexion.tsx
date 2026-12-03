@@ -3,13 +3,13 @@ import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
 import { AppState, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Handshake, Heart, Lock, Plane, type LucideIcon } from '@/components/lucide';
 import { AboutContent } from '@/components/about-content';
 import { FlightAnimation } from '@/components/flight-animation';
-import { PressableScale } from '@/components/motion';
+import { anim, PressableScale } from '@/components/motion';
 import { Button, Card, ErrorText, Input, Label, Muted } from '@/components/ui';
 import { APP_NAME, SLOGAN } from '@/constants/brand';
 import { colors, gradient, radius, shadow, space } from '@/constants/theme';
@@ -155,18 +155,18 @@ export default function Connexion() {
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.background }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>
         <LinearGradient colors={gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + space.xl, paddingHorizontal: gutter }]}>
-          <Animated.Text entering={FadeInDown.delay(80).duration(500)} style={styles.appName}>
+          <Animated.Text entering={anim.in()} style={styles.appName}>
             {APP_NAME}
           </Animated.Text>
-          <Animated.Text entering={FadeInDown.delay(160).duration(500)} style={styles.slogan}>
+          <Animated.Text entering={anim.in()} style={styles.slogan}>
             {SLOGAN}
           </Animated.Text>
-          <Animated.View entering={FadeInDown.delay(200).duration(600)} style={{ marginTop: space.md }}>
+          <Animated.View entering={anim.in()} style={{ marginTop: space.md }}>
             <FlightAnimation />
           </Animated.View>
           <View style={{ gap: space.sm, marginTop: space.lg, alignSelf: 'stretch' }}>
             {PROMISES.map((p, i) => (
-              <Animated.View key={p.text} entering={FadeInDown.delay(240 + i * 70).duration(450)} style={styles.promise}>
+              <Animated.View key={p.text} entering={anim.in()} style={styles.promise}>
                 <p.icon size={20} color="#fff" strokeWidth={2} aria-hidden />
                 <Text style={styles.promiseText}>{p.text}</Text>
               </Animated.View>
@@ -174,7 +174,7 @@ export default function Connexion() {
           </View>
         </LinearGradient>
 
-        <Animated.View entering={FadeInDown.delay(300).springify().damping(18)} style={[styles.sheet, { paddingHorizontal: gutter }]}>
+        <Animated.View style={[styles.sheet, { paddingHorizontal: gutter }]}>
         {DEMO ? (
           <Card style={{ backgroundColor: colors.warningSoft }}>
             <Muted>Démonstration, données fictives : « Continuer avec Google » ou n'importe quel e-mail puis n'importe quel code à 6 chiffres.</Muted>
@@ -244,7 +244,7 @@ export default function Connexion() {
                 style={{ height: 50, width: '100%' }}
               />
             ) : (
-              <Button title="📋 Coller le code" variant="secondary" onPress={() => pasteFromClipboard()} />
+              <Button title="Coller le code" variant="secondary" onPress={() => pasteFromClipboard()} />
             )}
 
             <ErrorText message={error} />

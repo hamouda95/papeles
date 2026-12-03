@@ -34,10 +34,10 @@ export function NotificationSettings() {
 
   return (
     <Card>
-      <Label>🔔 Notifications</Label>
+      <Label>Notifications</Label>
       {Platform.OS !== 'web' ? (
         push === 'ok' ? (
-          <Muted>✅ Activées sur ce téléphone : messages, demandes et rendez-vous arrivent en direct.</Muted>
+          <Muted>Activées sur ce téléphone : messages, demandes et rendez-vous arrivent en direct.</Muted>
         ) : push === 'refused' ? (
           <>
             <Muted>Les notifications sont bloquées pour Papeles. Autorisez-les dans les réglages du téléphone.</Muted>

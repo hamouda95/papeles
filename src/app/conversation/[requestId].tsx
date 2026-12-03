@@ -10,7 +10,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown, LinearTransition } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
@@ -21,7 +21,7 @@ import {
   PdfBubble,
 } from '@/components/attachment-bubbles';
 import { formatMeeting, MeetingCard } from '@/components/meeting-card';
-import { PressableScale } from '@/components/motion';
+import { anim, PressableScale } from '@/components/motion';
 import { ReviewCard } from '@/components/review-card';
 import { SafetyMenu, SafetyMenuButton } from '@/components/safety-menu';
 import { MemberSheet } from '@/components/member-sheet';
@@ -293,8 +293,8 @@ export default function Conversation() {
 
   const canWrite = req && ['acceptee', 'remise'].includes(req.status) && !req.counterpart_blocked;
   const meetingLabel = req?.meeting_place
-    ? `📍 ${req.meeting_place}${req.meeting_at ? ` · ${formatMeeting(req.meeting_at)}` : ''}`
-    : '📍 Rendez-vous à fixer';
+    ? `${req.meeting_place}${req.meeting_at ? ` · ${formatMeeting(req.meeting_at)}` : ''}`
+    : 'Rendez-vous à fixer';
   const ended = req && ['annulee', 'refusee', 'remise', 'livree'].includes(req.status);
   const statusBadge: Record<string, { label: string; tone: 'success' | 'warning' | 'danger' | 'neutral' }> = {
     annulee: { label: req?.trip_status === 'annule' ? 'Trajet annulé' : 'Annulée', tone: 'danger' },
@@ -329,7 +329,7 @@ export default function Conversation() {
         keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0}>
         {req ? (
           // En-tête compact (toujours visible) ; touchez-le pour déplier le détail et les actions
-          <Animated.View layout={LinearTransition.springify().damping(20)} style={{ paddingHorizontal: gutter, paddingTop: space.sm }}>
+          <Animated.View layout={anim.layout()} style={{ paddingHorizontal: gutter, paddingTop: space.sm }}>
             <Card style={{ padding: space.md, gap: space.xs }}>
               <PressableScale
                 onPress={() => setExpanded((v) => !v)}
@@ -357,7 +357,7 @@ export default function Conversation() {
                 </View>
               </PressableScale>
               {expanded ? (
-                <Animated.View entering={FadeInDown.springify().damping(18)}>
+                <Animated.View entering={anim.in()}>
                   <ScrollView style={{ maxHeight: height * 0.45 }} contentContainerStyle={{ gap: space.sm, paddingTop: space.sm }} nestedScrollEnabled>
                     <PressableScale
                       onPress={() => setMemberOpen(true)}
@@ -377,7 +377,7 @@ export default function Conversation() {
                     {!req.meeting_confirmed && !['remise', 'livree'].includes(req.status) ? (
                       <Muted>Vous ne voyez que les initiales : les prénoms apparaissent une fois le rendez-vous confirmé.</Muted>
                     ) : null}
-                    {req.counterpart_blocked ? <Badge label="⛔ Vous avez bloqué cette personne" tone="danger" /> : null}
+                    {req.counterpart_blocked ? <Badge label="Vous avez bloqué cette personne" tone="danger" /> : null}
                     <Muted>
                       {req.description} · {req.pages} page{req.pages > 1 ? 's' : ''}
                     </Muted>
@@ -427,7 +427,7 @@ export default function Conversation() {
             </Muted>
           }
           renderItem={({ item }) => (
-            <Animated.View entering={FadeIn.duration(250)}>
+            <Animated.View entering={anim.in()}>
               <Bubble message={item} mine={item.author_id === myId} who={req?.counterpart_name ?? 'Votre interlocuteur'} />
             </Animated.View>
           )}
@@ -582,7 +582,7 @@ function Bubble({ message, mine, who }: { message: Message; mine: boolean; who: 
       {message.photo_path ? <MessagePhoto path={message.photo_path} /> : null}
       {!message.photo_path && message.photo_deleted_at ? (
         <Text style={{ color: mine ? '#D7ECE9' : colors.textMuted, fontStyle: 'italic', paddingHorizontal: space.xs }}>
-          📷 Photo supprimée après la livraison
+          Photo supprimée après la livraison
         </Text>
       ) : null}
       {message.attachment_type && message.attachment_deleted_at ? <DeletedAttachment message={message} mine={mine} /> : null}

@@ -1,9 +1,9 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Text, View } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 
-import { PressableScale, Skeleton } from '@/components/motion';
+import { anim, PressableScale, Skeleton } from '@/components/motion';
 import { HeroPage } from '@/components/page-hero';
 import { TripCard } from '@/components/trip-card';
 import { Badge, Button, Card, Empty, ErrorText } from '@/components/ui';
@@ -90,15 +90,15 @@ export default function MesTrajets() {
         trips.map((t, i) => {
           const s = summary(t.id);
           return (
-            <Animated.View key={t.id} entering={FadeInDown.delay(i * 60).springify().damping(18)}>
+            <Animated.View key={t.id} entering={anim.in()}>
               <TripCard
                 trip={t}
                 badge={
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
                     <Badge label={t.status === 'ouvert' ? 'Ouvert aux demandes' : 'Complet'} tone={t.status === 'ouvert' ? 'success' : 'warning'} />
                     {t.flight_number ? <Badge label={`Vol ${t.flight_number}`} /> : null}
-                    {s.pending ? <Badge label={`📩 ${s.pending} à traiter`} tone="warning" /> : null}
-                    {s.active ? <Badge label={`🤝 ${s.active} en cours`} /> : null}
+                    {s.pending ? <Badge label={`${s.pending} à traiter`} tone="warning" /> : null}
+                    {s.active ? <Badge label={`${s.active} en cours`} /> : null}
                   </View>
                 }
                 footer={

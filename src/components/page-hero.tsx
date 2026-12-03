@@ -4,7 +4,7 @@ import { useFocusEffect } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
 import { useCallback, type ReactNode } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, gradient, space } from '@/constants/theme';
@@ -41,11 +41,11 @@ export function HeroPage({ title, subtitle, right, children, refreshing, onRefre
         <LinearGradient colors={gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + space.md, paddingHorizontal: gutter }]}>
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.md }}>
             <View style={{ flex: 1 }}>
-              <Animated.Text entering={FadeInDown.duration(400)} style={styles.title}>
+              <Animated.Text style={styles.title}>
                 {title}
               </Animated.Text>
               {subtitle ? (
-                <Animated.Text entering={FadeInDown.delay(60).duration(400)} style={styles.subtitle}>
+                <Animated.Text style={styles.subtitle}>
                   {subtitle}
                 </Animated.Text>
               ) : null}

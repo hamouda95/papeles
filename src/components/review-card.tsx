@@ -1,9 +1,9 @@
 // Avis après livraison : 1 à 5 étoiles + un mot facultatif (filtré côté base).
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 
-import { haptic, PressableScale } from '@/components/motion';
+import { anim, haptic, PressableScale } from '@/components/motion';
 import { Button, ErrorText, Input } from '@/components/ui';
 import { colors, radius, space } from '@/constants/theme';
 import { toast } from '@/lib/confirm';
@@ -43,7 +43,7 @@ export function ReviewCard({ req, onDone }: { req: MyRequestRow; onDone: () => v
 
   const who = req.direction === 'envoyee' ? 'le voyageur' : "l'expéditeur";
   return (
-    <Animated.View entering={FadeInDown.springify().damping(18)} style={styles.card}>
+    <Animated.View entering={anim.in()} style={styles.card}>
       <Text style={styles.title}>Comment s'est passé l'échange avec {req.counterpart_name} ?</Text>
       <Text style={styles.hint}>Votre note aide les autres membres à faire confiance à {who}.</Text>
       <View style={styles.stars} accessibilityRole="adjustable" accessibilityLabel={`Note : ${rating} sur 5`}>
@@ -59,7 +59,7 @@ export function ReviewCard({ req, onDone }: { req: MyRequestRow; onDone: () => v
             accessibilityLabel={`${n} étoile${n > 1 ? 's' : ''}`}
             style={{ padding: 4 }}>
             {n <= rating ? (
-              <Animated.Text key={`on-${n}-${rating}`} entering={ZoomIn.springify().damping(10)} style={[styles.star, { color: '#F2A93B' }]}>
+              <Animated.Text key={`on-${n}-${rating}`} style={[styles.star, { color: '#F2A93B' }]}>
                 ★
               </Animated.Text>
             ) : (
@@ -70,7 +70,7 @@ export function ReviewCard({ req, onDone }: { req: MyRequestRow; onDone: () => v
       </View>
       <Text style={styles.word}>{WORDS[rating] || ' '}</Text>
       {rating > 0 ? (
-        <Animated.View entering={FadeInDown} style={{ gap: space.sm, alignSelf: 'stretch' }}>
+        <Animated.View entering={anim.in()} style={{ gap: space.sm, alignSelf: 'stretch' }}>
           <Input value={comment} onChangeText={setComment} placeholder="Un mot pour remercier (facultatif)" maxLength={280} />
           <ErrorText message={error} />
           <Button title="Publier mon avis" onPress={send} loading={busy} />

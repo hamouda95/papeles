@@ -3,10 +3,11 @@
 // Insensible aux accents et aux majuscules : « bejaia » trouve « Béjaïa ».
 import { type ComponentRef, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 
 import { colors, radius, space } from '@/constants/theme';
-import { MapPin, PlaneLanding, PlaneTakeoff } from '@/components/lucide';
+import { Globe, MapPin, PlaneLanding, PlaneTakeoff } from '@/components/lucide';
+import { anim } from '@/components/motion';
 
 export type Place = { kind: 'city' | 'country'; name: string; country: string; aliases?: string[] };
 
@@ -146,7 +147,7 @@ export function PlaceSearch({ icon, placeholder, places, allPlaces, excludedHint
       </View>
 
       {open && suggestions.length ? (
-        <Animated.View entering={FadeIn.duration(120)} style={styles.list}>
+        <Animated.View entering={anim.in()} style={styles.list}>
           {sideBlocked ? (
             <Text style={[styles.sugHint, { padding: space.md, paddingBottom: space.xs, color: colors.accent }]} accessibilityLiveRegion="polite">
               {excludedHint}
@@ -159,7 +160,13 @@ export function PlaceSearch({ icon, placeholder, places, allPlaces, excludedHint
               style={({ pressed }) => [styles.sug, pressed && { backgroundColor: colors.background }]}
               accessibilityRole="button">
               {p.kind === 'country' ? (
-                <Text style={styles.sugIcon}>{flagOf(p.country) || '🌍'}</Text>
+                flagOf(p.country) ? (
+                  <Text style={styles.sugIcon}>{flagOf(p.country)}</Text>
+                ) : (
+                  <View style={{ width: 28, alignItems: 'center' }}>
+                    <Globe size={20} color={colors.textMuted} />
+                  </View>
+                )
               ) : (
                 <View style={{ width: 28, alignItems: 'center' }}>
                   <MapPin size={20} color={colors.textMuted} />

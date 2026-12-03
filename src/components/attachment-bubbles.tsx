@@ -5,6 +5,7 @@ import { ActivityIndicator, Linking, Pressable, Text, View } from 'react-native'
 import { colors, radius, space } from '@/constants/theme';
 import { supabase } from '@/lib/supabase';
 import type { Message } from '@/lib/types';
+import { FileText } from '@/components/lucide';
 
 export const ATTACHMENTS_BUCKET = 'pieces-jointes';
 
@@ -36,7 +37,7 @@ const formatSize = (bytes: number | null) =>
 export function DeletedAttachment({ message, mine }: { message: Message; mine: boolean }) {
   return (
     <Text style={{ color: mine ? '#D7ECE9' : colors.textMuted, fontStyle: 'italic', paddingHorizontal: space.xs }}>
-      {message.attachment_type === 'audio' ? '🎤 Message vocal' : `📄 ${message.attachment_name}`} — supprimé après la
+      {message.attachment_type === 'audio' ? 'Message vocal' : message.attachment_name} — supprimé après la
       livraison
     </Text>
   );
@@ -60,7 +61,7 @@ export function PdfBubble({ message, mine }: { message: Message; mine: boolean }
         backgroundColor: mine ? 'rgba(255,255,255,0.15)' : colors.primarySoft,
         minWidth: 200,
       }}>
-      <Text style={{ fontSize: 28 }}>📄</Text>
+      <FileText size={26} color={fg} strokeWidth={1.8} aria-hidden />
       <View style={{ flex: 1 }}>
         <Text style={{ color: fg, fontWeight: '600' }} numberOfLines={1}>
           {message.attachment_name}
@@ -117,7 +118,7 @@ export function AudioBubble({ message, mine }: { message: Message; mine: boolean
           <View style={{ height: 4, borderRadius: 2, width: `${progress * 100}%`, backgroundColor: fg }} />
         </View>
         <Text style={{ color: mine ? '#D7ECE9' : colors.textMuted, fontSize: 12 }}>
-          🎤 {formatDuration(status.playing || status.currentTime > 0 ? status.currentTime : total)}
+          {formatDuration(status.playing || status.currentTime > 0 ? status.currentTime : total)}
         </Text>
       </View>
     </View>

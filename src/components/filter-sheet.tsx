@@ -2,10 +2,10 @@
 // qui ouvre une feuille de choix en bas de l'écran (avec recherche pour les villes).
 import { type ReactNode, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { PressableScale } from '@/components/motion';
+import { anim, PressableScale } from '@/components/motion';
 import { colors, radius, space } from '@/constants/theme';
 
 export type Option = { key: string; label: string; group?: string; hint?: string };
@@ -57,9 +57,9 @@ export function OptionSheet({ visible, title, options, selected, onSelect, onClo
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
       {visible ? (
-        <Animated.View entering={FadeIn.duration(150)} style={styles.backdrop}>
+        <Animated.View entering={anim.in()} style={styles.backdrop}>
           <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Fermer" />
-          <Animated.View entering={SlideInDown.springify().damping(20)} style={[styles.sheet, { paddingBottom: insets.bottom + space.lg }]}>
+          <Animated.View entering={anim.sheet()} style={[styles.sheet, { paddingBottom: insets.bottom + space.lg }]}>
             <View style={styles.handle} />
             <Text style={styles.title}>{title}</Text>
             {searchable ? (
@@ -99,9 +99,9 @@ export function BottomSheet({ visible, title, onClose, children }: { visible: bo
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
       {visible ? (
-        <Animated.View entering={FadeIn.duration(150)} style={styles.backdrop}>
+        <Animated.View entering={anim.in()} style={styles.backdrop}>
           <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Fermer" />
-          <Animated.View entering={SlideInDown.springify().damping(20)} style={[styles.sheet, { paddingBottom: insets.bottom + space.lg }]}>
+          <Animated.View entering={anim.sheet()} style={[styles.sheet, { paddingBottom: insets.bottom + space.lg }]}>
             <View style={styles.handle} />
             <Text style={styles.title}>{title}</Text>
             {children}

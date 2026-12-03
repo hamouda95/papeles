@@ -1,9 +1,9 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 
-import { PressableScale, Skeleton } from '@/components/motion';
+import { anim, PressableScale, Skeleton } from '@/components/motion';
 import { HeroPage, Segmented } from '@/components/page-hero';
 import { RequestDetails } from '@/components/request-details';
 import { MemberSheet } from '@/components/member-sheet';
@@ -140,7 +140,7 @@ export default function Demandes() {
             hint={tab === 'recue' ? 'Ajoutez un trajet pour recevoir des demandes.' : 'Cherchez un voyageur dans l’onglet Rechercher.'}
           />
           <Button
-            title={tab === 'recue' ? '+ Ajouter un trajet' : '🔍 Chercher un voyageur'}
+            title={tab === 'recue' ? '+ Ajouter un trajet' : 'Chercher un voyageur'}
             variant="secondary"
             onPress={() => router.push(tab === 'recue' ? '/nouveau-trajet' : '/')}
           />
@@ -151,7 +151,7 @@ export default function Demandes() {
           const open = ['acceptee', 'remise', 'livree'].includes(r.status);
           const closed = ['refusee', 'annulee'].includes(r.status);
           return (
-            <Animated.View key={r.id} entering={FadeInDown.delay(i * 50).springify().damping(18)} layout={LinearTransition}>
+            <Animated.View key={r.id} entering={anim.in()} layout={anim.layout()}>
               <Card style={closed ? { opacity: 0.75 } : undefined}>
                 <View style={styles.top}>
                   <View style={{ flex: 1 }}>
@@ -167,7 +167,7 @@ export default function Demandes() {
                   </View>
                   {r.unread_count ? (
                     <View style={styles.unread}>
-                      <Text style={styles.unreadText}>💬 {r.unread_count}</Text>
+                      <Text style={styles.unreadText}>{r.unread_count} nouveau{r.unread_count > 1 ? 'x' : ''}</Text>
                     </View>
                   ) : null}
                 </View>

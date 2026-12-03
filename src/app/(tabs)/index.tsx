@@ -3,7 +3,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AlertCta } from '@/components/alert-cta';
@@ -11,7 +11,7 @@ import { ALIASES, continentOf } from '@/lib/geo';
 import { findNearby, type NearbyGroup } from '@/lib/nearby';
 import { FilterPill, OptionSheet, type Option } from '@/components/filter-sheet';
 import { PlaceSearch, type Place } from '@/components/place-search';
-import { Appear, PressableScale, Skeleton } from '@/components/motion';
+import { anim, Appear, PressableScale, Skeleton } from '@/components/motion';
 import { flagOf } from '@/components/trip-card';
 import { TripRow } from '@/components/trip-row';
 import { Button, Card, Empty, ErrorText } from '@/components/ui';
@@ -185,11 +185,11 @@ export default function Rechercher() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} colors={[colors.primary]} tintColor={colors.primary} />}>
         {/* En-tête compact en dégradé */}
         <LinearGradient colors={gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + space.md, paddingHorizontal: gutter }]}>
-          <Animated.Text entering={FadeInDown.duration(450)} style={styles.hello}>
+          <Animated.Text style={styles.hello}>
             {greeting()}
-            {profile?.first_name ? ` ${profile.first_name}` : ''} 👋
+            {profile?.first_name ? ` ${profile.first_name}` : ''}
           </Animated.Text>
-          <Animated.Text entering={FadeInDown.delay(80).duration(450)} style={styles.heroTitle}>
+          <Animated.Text style={styles.heroTitle}>
             Où va votre document ?
           </Animated.Text>
         </LinearGradient>
@@ -261,7 +261,7 @@ export default function Rechercher() {
               ))}
             </Card>
           ) : trips.length === 0 ? (
-            <Animated.View entering={FadeIn} style={{ gap: space.md }}>
+            <Animated.View entering={anim.in()} style={{ gap: space.md }}>
               <Empty
                 title={routeLabel ? `Personne sur ${routeLabel} pour l'instant` : 'Aucun voyageur pour ces filtres'}
                 hint={

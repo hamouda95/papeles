@@ -3,11 +3,12 @@
 import { useNetworkState } from 'expo-network';
 import { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
-import Animated, { FadeInUp, FadeOutUp } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { WifiOff } from '@/components/lucide';
 import { colors, radius, space } from '@/constants/theme';
+import { anim } from '@/components/motion';
 
 export function OfflineBanner() {
   const net = useNetworkState();
@@ -41,8 +42,8 @@ export function OfflineBanner() {
   if (!offline && !back) return null;
   return (
     <Animated.View
-      entering={FadeInUp.duration(250)}
-      exiting={FadeOutUp.duration(250)}
+      entering={anim.in()}
+      exiting={anim.out()}
       pointerEvents="none"
       style={{ position: 'absolute', top: insets.top + space.xs, left: 0, right: 0, alignItems: 'center', zIndex: 120 }}>
       <View

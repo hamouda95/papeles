@@ -2,9 +2,9 @@
 // destination tapée (ville ou pays) et, si renseignée, la ville de départ.
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 
-import { haptic, PressableScale } from '@/components/motion';
+import { anim, haptic, PressableScale } from '@/components/motion';
 import type { Place } from '@/components/place-search';
 import { colors, radius, space } from '@/constants/theme';
 import { alertLabel, createAlert, listAlerts, type AlertCountry, type NewAlert } from '@/lib/alerts';
@@ -77,9 +77,9 @@ export function AlertCta({ from, dest, compact }: Props) {
   }
 
   return (
-    <Animated.View entering={FadeIn} style={[styles.box, compact && styles.compact]}>
+    <Animated.View entering={anim.in()} style={[styles.box, compact && styles.compact]}>
       {active ? (
-        <Animated.View entering={ZoomIn.springify()}>
+        <Animated.View>
           <BellRing size={22} color={colors.success} />
         </Animated.View>
       ) : (

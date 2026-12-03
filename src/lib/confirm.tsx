@@ -4,9 +4,9 @@
 // <ConfirmHost /> est monté une fois à la racine de l'app.
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown, FadeOut, ZoomIn } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 
-import { haptic } from '@/components/motion';
+import { anim, haptic } from '@/components/motion';
 import { Button } from '@/components/ui';
 import { colors, radius, space } from '@/constants/theme';
 
@@ -81,8 +81,8 @@ export function ConfirmHost() {
       {toastText ? (
         <Animated.View
           key={toastText.id}
-          entering={FadeInDown.springify().damping(16)}
-          exiting={FadeOut.duration(200)}
+          entering={anim.in()}
+          exiting={anim.out()}
           pointerEvents="none"
           style={styles.toast}
           role="status"
@@ -94,11 +94,11 @@ export function ConfirmHost() {
         if (!busy) setReq(null);
       }}>
       {req ? (
-        <Animated.View entering={FadeIn.duration(150)} style={styles.backdrop}>
+        <Animated.View entering={anim.in()} style={styles.backdrop}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => {
               if (!busy) setReq(null);
             }} accessibilityLabel="Fermer" />
-          <Animated.View entering={ZoomIn.springify().damping(18)} style={styles.sheet} accessibilityRole="alert">
+          <Animated.View entering={anim.in()} style={styles.sheet} accessibilityRole="alert">
             <Text style={styles.title}>{req.title}</Text>
             {req.message ? <Text style={styles.message}>{req.message}</Text> : null}
             <View style={{ gap: space.sm, marginTop: space.sm }}>

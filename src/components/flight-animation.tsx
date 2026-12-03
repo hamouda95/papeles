@@ -15,6 +15,8 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 
+import { Cloud, Plane } from '@/components/lucide';
+
 const W = 320;
 const H = 150;
 // Arc de Paris (gauche, en haut) vers le Maghreb (droite, en bas)
@@ -86,8 +88,10 @@ export function FlightAnimation() {
       importantForAccessibility="no-hide-descendants">
       {/* Nuages qui passent */}
       <Animated.View style={[styles.cloud, clouds]} aria-hidden>
-        <Text style={{ fontSize: 22, opacity: 0.55 }}>☁️</Text>
-        <Text style={{ fontSize: 14, opacity: 0.4, marginLeft: 60, marginTop: 18 }}>☁️</Text>
+        <Cloud size={26} color="#ffffff" fill="#ffffff" fillOpacity={0.35} strokeOpacity={0} />
+        <View style={{ marginLeft: 50, marginTop: 18 }}>
+          <Cloud size={16} color="#ffffff" fill="#ffffff" fillOpacity={0.25} strokeOpacity={0} />
+        </View>
       </Animated.View>
 
       <Svg width={W} height={H} style={StyleSheet.absoluteFill}>
@@ -117,9 +121,14 @@ export function FlightAnimation() {
       {/* Mer qui ondule en bas */}
       <View style={styles.seaClip} aria-hidden>
         <Animated.View style={[styles.seaRow, waves]}>
-          {Array.from({ length: 12 }, (_, i) => (
-            <Text key={i} style={styles.waveGlyph}>〰️</Text>
-          ))}
+          <Svg width={W + 80} height={22}>
+            <Path
+              d={Array.from({ length: Math.ceil((W + 80) / 40) }, (_, i) => `M ${i * 40} 12 q 10 -6 20 0 t 20 0`).join(' ')}
+              stroke="#ffffff"
+              strokeWidth={1.5}
+              fill="none"
+            />
+          </Svg>
         </Animated.View>
       </View>
 
@@ -127,8 +136,7 @@ export function FlightAnimation() {
       <Animated.View style={[styles.ring, styles.ringGold, { left: P2.x - 10, top: P2.y - 10 }, arrivalGlow]} />
 
       <Animated.View style={[styles.plane, plane]}>
-        <Text style={{ fontSize: 24 }}>✈️</Text>
-        <Text style={styles.envelope}>✉️</Text>
+        <Plane size={24} color="#ffffff" fill="#ffffff" strokeWidth={1.5} />
       </Animated.View>
 
       <Text style={[styles.label, { left: P0.x - 18, top: P0.y + 10 }]}>{ORIGINS[dest]}</Text>
@@ -141,12 +149,10 @@ const styles = StyleSheet.create({
   scene: { width: W, height: H + 20, alignSelf: 'center', overflow: 'hidden' },
   cloud: { position: 'absolute', top: 6, flexDirection: 'row' },
   plane: { position: 'absolute', left: 0, top: 0, width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
-  envelope: { position: 'absolute', fontSize: 12, right: -6, bottom: -4 },
   ring: { position: 'absolute', width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: '#ffffff' },
   ringGold: { borderColor: '#FFD27A', backgroundColor: 'rgba(255,210,122,0.3)' },
   label: { position: 'absolute', color: '#fff', fontSize: 12, fontWeight: '800', letterSpacing: 0.3 },
   labelGold: { color: '#FFE3A8' },
   seaClip: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 22, overflow: 'hidden', opacity: 0.35 },
   seaRow: { flexDirection: 'row', width: W + 80 },
-  waveGlyph: { fontSize: 18, color: '#fff' },
 });

@@ -6,6 +6,7 @@ import { Button, Card, Label, Muted, Screen, Title, Bullets } from '@/components
 import { APP_NAME } from '@/constants/brand';
 import { colors, radius, space } from '@/constants/theme';
 import { DEMO } from '@/lib/supabase';
+import { Heart } from '@/components/lucide';
 
 const AMOUNTS = [
   { value: 2, label: '2 €', hint: 'Un café' },
@@ -26,7 +27,9 @@ export default function Soutenir() {
     return (
       <Screen>
         <View style={{ height: space.xl }} />
-        <Text style={{ fontSize: 56, textAlign: 'center' }}>💚</Text>
+        <View style={{ alignItems: 'center' }}>
+          <Heart size={48} color={colors.primary} fill={colors.primarySoft} strokeWidth={1.8} aria-hidden />
+        </View>
         <Title>Merci !</Title>
         <Muted>
           {DEMO

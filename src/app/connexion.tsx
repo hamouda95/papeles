@@ -2,10 +2,12 @@ import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
-import { AppState, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppState, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Handshake, Heart, Lock, Plane, type LucideIcon } from '@/components/lucide';
+import { AboutContent } from '@/components/about-content';
 import { FlightAnimation } from '@/components/flight-animation';
 import { PressableScale } from '@/components/motion';
 import { Button, Card, ErrorText, Input, Label, Muted } from '@/components/ui';
@@ -16,11 +18,11 @@ import { extractCode, OTP_LENGTH, OTP_MAX } from '@/lib/otp';
 import { DEMO, supabase } from '@/lib/supabase';
 import { useGutter } from '@/lib/layout';
 
-const PROMISES = [
-  { icon: '✈️', text: 'Des voyageurs bénévoles relient l’Europe et l’Afrique, dans les deux sens' },
-  { icon: '🤝', text: 'Rendez-vous dans un lieu public, enveloppe ouverte' },
-  { icon: '🔒', text: 'Initiales seulement, ni photo ni sexe affichés' },
-  { icon: '💚', text: 'Gratuit, sans publicité' },
+const PROMISES: { icon: LucideIcon; text: string }[] = [
+  { icon: Plane, text: 'Des voyageurs bénévoles relient l’Europe et l’Afrique, dans les deux sens' },
+  { icon: Handshake, text: 'Rendez-vous dans un lieu public, enveloppe ouverte' },
+  { icon: Lock, text: 'Initiales seulement, ni photo ni sexe affichés' },
+  { icon: Heart, text: 'Gratuit, sans publicité' },
 ];
 
 // Bouton « Continuer avec Google », aux couleurs recommandées par Google
@@ -50,6 +52,7 @@ export default function Connexion() {
   const [code, setCode] = useState(extractCode(params.code) ?? '');
   const [step, setStep] = useState<'email' | 'code'>(params.email && params.code ? 'code' : 'email');
   const [loading, setLoading] = useState(false);
+  const [about, setAbout] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const lastTried = useRef<string | null>(null);
   const insets = useSafeAreaInsets();
@@ -164,7 +167,7 @@ export default function Connexion() {
           <View style={{ gap: space.sm, marginTop: space.lg, alignSelf: 'stretch' }}>
             {PROMISES.map((p, i) => (
               <Animated.View key={p.text} entering={FadeInDown.delay(240 + i * 70).duration(450)} style={styles.promise}>
-                <Text style={{ fontSize: 18 }}>{p.icon}</Text>
+                <p.icon size={20} color="#fff" strokeWidth={2} aria-hidden />
                 <Text style={styles.promiseText}>{p.text}</Text>
               </Animated.View>
             ))}
@@ -255,8 +258,20 @@ export default function Connexion() {
             <Button title="Changer d'adresse" variant="secondary" onPress={() => setStep('email')} />
           </View>
         )}
+        <Text
+          accessibilityRole="link"
+          onPress={() => setAbout(true)}
+          style={{ color: colors.textMuted, textAlign: 'center', textDecorationLine: 'underline', paddingVertical: space.sm, marginTop: 'auto' }}>
+          Qui sommes-nous · mentions légales
+        </Text>
         </Animated.View>
       </ScrollView>
+      <Modal visible={about} animationType="slide" onRequestClose={() => setAbout(false)}>
+        <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={{ padding: space.lg, paddingTop: insets.top + space.lg, gap: space.lg }}>
+          <AboutContent />
+          <Button title="Fermer" variant="secondary" onPress={() => setAbout(false)} />
+        </ScrollView>
+      </Modal>
     </KeyboardAvoidingView>
   );
 }

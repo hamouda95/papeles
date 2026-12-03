@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { Button, Card, Label, Muted, Screen, Title } from '@/components/ui';
+import { Button, Card, Label, Muted, Screen, Title, Bullets } from '@/components/ui';
 import { APP_NAME } from '@/constants/brand';
 import { colors, radius, space } from '@/constants/theme';
 import { DEMO } from '@/lib/supabase';
@@ -46,9 +46,13 @@ export default function Soutenir() {
 
       <Card>
         <Label>À quoi servent les dons ?</Label>
-        <Muted>• Les serveurs et l'envoi des codes de connexion</Muted>
-        <Muted>• La vérification d'identité des membres</Muted>
-        <Muted>• Le suivi des vols en temps réel</Muted>
+        <Bullets
+          items={[
+            "Les serveurs et l'envoi des codes de connexion",
+            "La vérification d'identité des membres",
+            'Le suivi des vols en temps réel',
+          ]}
+        />
         <Muted>Les voyageurs ne reçoivent jamais d'argent : le service reste 100 % bénévole.</Muted>
       </Card>
 

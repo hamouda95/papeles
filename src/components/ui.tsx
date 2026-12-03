@@ -48,6 +48,23 @@ export function Muted({ children, style }: PropsWithChildren<{ style?: object }>
   return <Text style={[styles.muted, style]}>{children}</Text>;
 }
 
+// Liste à puces : un seul style dans toute l'app (puce verte alignée, texte qui
+// retombe sous le texte et non sous la puce). Le lecteur d'écran lit une liste.
+export function Bullets({ items }: { items: ReactNode[] }) {
+  return (
+    <View role="list" style={{ gap: space.xs }}>
+      {items.map((it, i) => (
+        <View key={i} role="listitem" style={styles.bulletRow}>
+          <Text style={styles.bullet} importantForAccessibility="no" accessibilityElementsHidden aria-hidden>
+            •
+          </Text>
+          <Text style={[styles.muted, { flex: 1 }]}>{it}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 export function Input(props: TextInputProps) {
   return <TextInput placeholderTextColor={colors.textMuted} {...props} style={[styles.input, props.style]} />;
 }
@@ -152,6 +169,8 @@ export function Empty({ title, hint }: { title: string; hint?: string }) {
 }
 
 const styles = StyleSheet.create({
+  bulletRow: { flexDirection: 'row', gap: space.sm },
+  bullet: { color: colors.primary, fontWeight: '900', fontSize: 15, lineHeight: 21 },
   screen: { flex: 1, backgroundColor: colors.background },
   screenContent: { padding: space.lg, gap: space.lg, paddingBottom: space.xxl * 2 },
   title: { fontSize: 30, fontWeight: '800', color: colors.text, letterSpacing: -0.5 },

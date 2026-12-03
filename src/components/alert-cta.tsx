@@ -11,7 +11,7 @@ import { alertLabel, createAlert, listAlerts, type AlertCountry, type NewAlert }
 import type { TripAlert } from '@/lib/types';
 import { isKnownCountry } from '@/lib/geo';
 import { toast } from '@/lib/confirm';
-import { Bell, BellRing } from 'lucide-react-native';
+import { Bell, BellRing } from '@/components/lucide';
 
 type Props = { from: Place | null; dest: Place | null; compact?: boolean };
 

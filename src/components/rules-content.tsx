@@ -2,7 +2,7 @@
 // posent les nouveaux venus avant de porter ou de confier un document.
 import { Linking, StyleSheet, Text, View } from 'react-native';
 
-import { Button, Card, Label, Muted, Title } from '@/components/ui';
+import { Bullets, Button, Card, Label, Muted, Title } from '@/components/ui';
 import { colors, space } from '@/constants/theme';
 
 const SECTIONS: { title: string; items: string[] }[] = [
@@ -72,14 +72,7 @@ export function RulesContent() {
       {SECTIONS.map((s) => (
         <Card key={s.title}>
           <Label>{s.title}</Label>
-          {s.items.map((it) => (
-            <View key={it} style={styles.item}>
-              <Text style={styles.bullet} importantForAccessibility="no" accessibilityElementsHidden>
-                •
-              </Text>
-              <Muted style={{ flex: 1 }}>{it}</Muted>
-            </View>
-          ))}
+          <Bullets items={s.items} />
         </Card>
       ))}
 
@@ -104,7 +97,5 @@ export function RulesContent() {
 }
 
 const styles = StyleSheet.create({
-  item: { flexDirection: 'row', gap: space.sm },
-  bullet: { color: colors.primary, fontWeight: '900', fontSize: 15, lineHeight: 21 },
   q: { fontSize: 15, fontWeight: '800', color: colors.text },
 });

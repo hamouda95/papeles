@@ -3,9 +3,10 @@ import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DataContent } from '@/components/data-content';
+import { AboutContent } from '@/components/about-content';
 import { RulesContent } from '@/components/rules-content';
 
-import { Button, Card, ErrorText, Input, Label, Muted, Screen, Title } from '@/components/ui';
+import { Button, Card, ErrorText, Input, Label, Muted, Screen, Title, Bullets } from '@/components/ui';
 import { colors, space } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
@@ -19,7 +20,7 @@ export default function Bienvenue() {
     (meta.family_name ?? meta.full_name?.split(' ').slice(1).join(' ') ?? '').slice(0, 50),
   );
   const [accepted, setAccepted] = useState(false);
-  const [sheet, setSheet] = useState<'regles' | 'donnees' | null>(null);
+  const [sheet, setSheet] = useState<'regles' | 'donnees' | 'apropos' | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -55,7 +56,7 @@ export default function Bienvenue() {
       <Modal visible={!!sheet} animationType="slide" onRequestClose={() => setSheet(null)}>
         <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
           <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg }}>
-            {sheet === 'regles' ? <RulesContent /> : <DataContent />}
+            {sheet === 'regles' ? <RulesContent /> : sheet === 'apropos' ? <AboutContent /> : <DataContent />}
             <Button title="Fermer" variant="secondary" onPress={() => setSheet(null)} />
           </ScrollView>
         </SafeAreaView>
@@ -73,10 +74,14 @@ export default function Bienvenue() {
 
       <Card>
         <Label>Les règles de la communauté</Label>
-        <Muted>• Uniquement des documents papier (pas d'objet, d'argent, de carte bancaire ni de chèque).</Muted>
-        <Muted>• L'enveloppe est remise ouverte : le voyageur vérifie le contenu.</Muted>
-        <Muted>• Service 100 % bénévole : aucune contrepartie pour le voyageur, ni argent ni cadeau.</Muted>
-        <Muted>• Le voyageur est bénévole : il n'est pas responsable d'une perte. Gardez une copie de vos documents.</Muted>
+        <Bullets
+          items={[
+            "Uniquement des documents papier (pas d'objet, d'argent, de carte bancaire ni de chèque).",
+            "L'enveloppe est remise ouverte : le voyageur vérifie le contenu.",
+            'Service 100 % bénévole : aucune contrepartie pour le voyageur, ni argent ni cadeau.',
+            "Le voyageur est bénévole : il n'est pas responsable d'une perte. Gardez une copie de vos documents.",
+          ]}
+        />
         <Text style={{ color: colors.primary, fontWeight: '700', paddingVertical: space.xs }} accessibilityRole="link" onPress={() => setSheet('regles')}>
           Lire toutes les règles (douane, responsabilités…) ›
         </Text>
@@ -108,6 +113,9 @@ export default function Bienvenue() {
       <Button title="Continuer" onPress={save} loading={loading} />
       <Text style={{ color: colors.textMuted, textAlign: 'center', textDecorationLine: 'underline' }} accessibilityRole="link" onPress={() => setSheet('donnees')}>
         Vos données et votre vie privée
+      </Text>
+      <Text style={{ color: colors.textMuted, textAlign: 'center', textDecorationLine: 'underline' }} accessibilityRole="link" onPress={() => setSheet('apropos')}>
+        Qui sommes-nous · mentions légales
       </Text>
       <Button title="Se déconnecter" variant="secondary" onPress={signOut} />
     </Screen>

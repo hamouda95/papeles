@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { colors, radius, space } from '@/constants/theme';
-import { MapPin, PlaneLanding, PlaneTakeoff } from 'lucide-react-native';
+import { MapPin, PlaneLanding, PlaneTakeoff } from '@/components/lucide';
 
 export type Place = { kind: 'city' | 'country'; name: string; country: string; aliases?: string[] };
 

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { MapPin, X } from 'lucide-react-native';
+import { MapPin, X } from '@/components/lucide';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 

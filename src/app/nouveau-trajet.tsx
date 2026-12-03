@@ -17,7 +17,7 @@ import { supabase } from '@/lib/supabase';
 import type { TravelMode } from '@/lib/types';
 import { ALIASES } from '@/lib/geo';
 import { useGutter } from '@/lib/layout';
-import { CalendarDays, Clock } from 'lucide-react-native';
+import { CalendarDays, Clock } from '@/components/lucide';
 import { ModeIcon } from '@/components/icons';
 
 // Europe <-> Afrique, dans les deux sens (villes seulement)

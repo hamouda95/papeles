@@ -38,7 +38,7 @@ import { supabase } from '@/lib/supabase';
 import type { Message, MyRequestRow } from '@/lib/types';
 import { useGutter } from '@/lib/layout';
 import { ModeIcon } from '@/components/icons';
-import { Camera, Mic, Paperclip, type LucideIcon } from 'lucide-react-native';
+import { Camera, Mic, Paperclip, type LucideIcon } from '@/components/lucide';
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_VOICE_MS = 120_000;

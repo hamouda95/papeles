@@ -7,6 +7,7 @@ import { Button, Card, Chip, ErrorText, Input, Label, Muted, Screen } from '@/co
 import { colors, radius, space } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { toast } from '@/lib/confirm';
+import { clearDraft, loadDraft, saveDraft } from '@/lib/draft';
 import { formatDateLong, toIsoDate } from '@/lib/places';
 import { supabase } from '@/lib/supabase';
 import type { TripSearchRow } from '@/lib/types';
@@ -21,14 +22,21 @@ export default function Demander() {
   const { tripId, finalCity: wantedCity } = useLocalSearchParams<{ tripId: string; finalCity?: string }>();
   const { session } = useAuth();
   const [trip, setTrip] = useState<TripSearchRow | null>(null);
-  const [description, setDescription] = useState('');
-  const [pages, setPages] = useState(1);
-  const [recipient, setRecipient] = useState('');
-  const [finalCity, setFinalCity] = useState(wantedCity ?? '');
-  const [deliverBy, setDeliverBy] = useState<string | null>(null);
-  const [message, setMessage] = useState('');
+  // Brouillon repris si l'on était déjà passé par ici (retour arrière, autre trajet)
+  const [draft] = useState(() => loadDraft(session?.user.id));
+  const [draftDismissed, setDraftDismissed] = useState(false);
+  const [description, setDescription] = useState(draft?.description ?? '');
+  const [pages, setPages] = useState(draft?.pages ?? 1);
+  const [recipient, setRecipient] = useState(draft?.recipient ?? '');
+  const [finalCity, setFinalCity] = useState(wantedCity ?? draft?.finalCity ?? '');
+  const [deliverBy, setDeliverBy] = useState<string | null>(draft?.deliverBy ?? null);
+  const [message, setMessage] = useState(draft?.message ?? '');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    saveDraft(session?.user.id, { description, pages, recipient, finalCity, deliverBy, message });
+  }, [session?.user.id, description, pages, recipient, finalCity, deliverBy, message]);
 
   useEffect(() => {
     supabase
@@ -67,6 +75,7 @@ export default function Demander() {
       );
       return;
     }
+    clearDraft(session?.user.id);
     toast(`Demande envoyée à ${trip?.traveler_initials ?? 'au voyageur'}`);
     router.dismissTo({ pathname: '/demandes', params: { tab: 'envoyee' } });
   }
@@ -98,6 +107,26 @@ export default function Demander() {
   return (
     <Screen>
       {trip ? <TripCard trip={trip} /> : null}
+      {draft && !draftDismissed ? (
+        <View style={styles.draft} accessibilityLiveRegion="polite">
+          <Text style={{ color: colors.text, flex: 1 }}>Votre brouillon a été repris.</Text>
+          <Text
+            accessibilityRole="button"
+            style={{ color: colors.primary, fontWeight: '800', padding: space.xs }}
+            onPress={() => {
+              clearDraft(session?.user.id);
+              setDescription('');
+              setPages(1);
+              setRecipient('');
+              setFinalCity(wantedCity ?? '');
+              setDeliverBy(null);
+              setMessage('');
+              setDraftDismissed(true);
+            }}>
+            Tout effacer
+          </Text>
+        </View>
+      ) : null}
 
       {trip ? (
         <View style={styles.handover}>
@@ -197,6 +226,15 @@ export default function Demander() {
 }
 
 const styles = StyleSheet.create({
+  draft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    backgroundColor: colors.primarySoft,
+    borderRadius: radius.md,
+    paddingVertical: space.sm,
+    paddingHorizontal: space.md,
+  },
   handover: { backgroundColor: colors.primarySoft, borderRadius: radius.md, padding: space.md },
   handoverText: { color: colors.primary, fontSize: 14, fontWeight: '600' },
   counter: { alignSelf: 'flex-end', fontSize: 12, color: colors.textMuted },

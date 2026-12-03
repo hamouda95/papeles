@@ -1,6 +1,6 @@
 // Icônes au trait (Lucide), en remplacement des emojis : rendu net et
 // identique sur tous les téléphones, et lu correctement par les lecteurs d'écran.
-import { Bus, Car, Plane, Ship, TrainFront, type LucideIcon } from 'lucide-react-native';
+import { Bus, Car, Plane, Ship, TrainFront, type LucideIcon } from '@/components/lucide';
 
 import { colors } from '@/constants/theme';
 import type { TravelMode } from '@/lib/types';

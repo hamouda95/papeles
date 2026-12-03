@@ -10,6 +10,7 @@ import { colors, radius, space } from '@/constants/theme';
 import { formatTime } from '@/lib/places';
 import type { TripSearchRow } from '@/lib/types';
 import { ModeIcon } from '@/components/icons';
+import { useCompact } from '@/lib/layout';
 
 function dateParts(iso: string) {
   const [y, m, d] = iso.split('-').map(Number);
@@ -31,6 +32,17 @@ export function TripRow({ trip, onPress, last }: { trip: TripSearchRow; onPress:
     trip.departure_time ? formatTime(trip.departure_time) : null,
     trip.capacity_pages ? `${trip.capacity_pages} pages max` : null,
   ].filter(Boolean);
+  // Écran étroit ou grand texte : le bouton passe sous les infos du trajet
+  const compact = useCompact();
+  const cta = trip.my_request_status ? (
+    <View style={[styles.cta, styles.ctaSent]}>
+      <Text style={[styles.ctaText, { color: colors.primary }]}>Envoyée ✓</Text>
+    </View>
+  ) : (
+    <View style={styles.cta}>
+      <Text style={styles.ctaText}>Demander</Text>
+    </View>
+  );
   return (
     <PressableScale
       onPress={onPress}
@@ -49,7 +61,7 @@ export function TripRow({ trip, onPress, last }: { trip: TripSearchRow; onPress:
         </Text>
         <View style={[styles.metaLine, { flexWrap: 'nowrap' }]}>
           <ModeIcon mode={trip.mode} size={15} />
-          <Text style={[styles.meta, { flexShrink: 1 }]} numberOfLines={1}>
+          <Text style={[styles.meta, { flexShrink: 1 }]} numberOfLines={compact ? 2 : 1}>
             {meta.join(' · ')}
           </Text>
         </View>
@@ -60,16 +72,9 @@ export function TripRow({ trip, onPress, last }: { trip: TripSearchRow; onPress:
           ) : null}
         </View>
         <TrustLine rating={trip.traveler_rating} reviews={trip.traveler_reviews} deliveries={trip.traveler_deliveries} />
+        {compact ? <View style={{ alignSelf: 'flex-start', marginTop: space.xs }}>{cta}</View> : null}
       </View>
-      {trip.my_request_status ? (
-        <View style={[styles.cta, styles.ctaSent]}>
-          <Text style={[styles.ctaText, { color: colors.primary }]}>Envoyée ✓</Text>
-        </View>
-      ) : (
-        <View style={styles.cta}>
-          <Text style={styles.ctaText}>Demander</Text>
-        </View>
-      )}
+      {compact ? null : cta}
     </PressableScale>
   );
 }

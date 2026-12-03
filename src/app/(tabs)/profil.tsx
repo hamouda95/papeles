@@ -6,8 +6,9 @@ import { AlertsCard } from '@/components/alerts-card';
 import { EditName } from '@/components/edit-name';
 import { NotificationSettings } from '@/components/notification-settings';
 import { HeroPage } from '@/components/page-hero';
+import { TextSizeCard } from '@/components/text-size-card';
 import { memberSince } from '@/components/trust';
-import { Badge, Button, Card, Label, Muted } from '@/components/ui';
+import { Badge, Button, Card, Label, Muted, Bullets } from '@/components/ui';
 import { APP_NAME, SLOGAN } from '@/constants/brand';
 import { colors, space } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
@@ -68,6 +69,8 @@ export default function Profil() {
 
       <NotificationSettings />
 
+      <TextSizeCard />
+
       <Card style={{ backgroundColor: colors.primarySoft, borderColor: colors.primarySoft }}>
         <Label>Soutenir {APP_NAME}</Label>
         <Muted>L'app est gratuite et sans publicité. Un petit don aide à payer les serveurs et la vérification des membres.</Muted>
@@ -76,14 +79,15 @@ export default function Profil() {
 
       <Card>
         <Label>Rappel des règles</Label>
-        <Muted>• Rendez-vous uniquement dans un lieu public (gare, aéroport).</Muted>
-        <Muted>• Documents papier uniquement, enveloppe ouverte.</Muted>
-        <Muted>• Aucune contrepartie pour le voyageur.</Muted>
-        <Muted>• En cas de doute sur le contenu : refusez.</Muted>
-        <Muted>
-          • Ni photo ni sexe : on choisit sur le trajet, pas sur la personne. Seules les initiales sont visibles ; le
-          prénom apparaît une fois le rendez-vous confirmé, pour se retrouver.
-        </Muted>
+        <Bullets
+          items={[
+            'Rendez-vous uniquement dans un lieu public (gare, aéroport).',
+            'Documents papier uniquement, enveloppe ouverte.',
+            'Aucune contrepartie pour le voyageur.',
+            'En cas de doute sur le contenu : refusez.',
+            'Ni photo ni sexe : on choisit sur le trajet, pas sur la personne. Seules les initiales sont visibles ; le prénom apparaît une fois le rendez-vous confirmé, pour se retrouver.',
+          ]}
+        />
       </Card>
 
       <Card>
@@ -104,6 +108,7 @@ export default function Profil() {
       </Card>
 
       <Button title="Vos données et votre vie privée" variant="secondary" onPress={() => router.push('/donnees')} />
+      <Button title="Qui sommes-nous · mentions légales" variant="secondary" onPress={() => router.push('/a-propos')} />
       <Button
         title="Se déconnecter"
         variant="secondary"

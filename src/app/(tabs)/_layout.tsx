@@ -4,7 +4,8 @@ import { Platform, Text } from 'react-native';
 
 import { colors } from '@/constants/theme';
 import { useNotifications } from '@/lib/notifications';
-import { Mail, MessageCircle, Plane, Search, User, type LucideIcon } from 'lucide-react-native';
+import { useCompact } from '@/lib/layout';
+import { Mail, MessageCircle, Plane, Search, User, type LucideIcon } from '@/components/lucide';
 
 // Mobile : vraie barre d'onglets native (iOS / Android).
 function MobileTabs() {
@@ -50,6 +51,8 @@ const icon = (I: LucideIcon) =>
 
 function WebTabs() {
   const { unread, unreadMessages } = useNotifications();
+  // Texte agrandi sur un téléphone : libellés un peu plus petits pour rester entiers
+  const compact = useCompact();
   return (
     <Tabs
       screenOptions={{
@@ -57,7 +60,8 @@ function WebTabs() {
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textMuted,
         tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border, height: 64, paddingTop: 6 },
-        tabBarLabelStyle: { fontSize: 12, fontWeight: '600' },
+        tabBarLabelStyle: { fontSize: compact ? 10 : 12, fontWeight: '600' },
+        tabBarItemStyle: compact ? { paddingHorizontal: 0 } : undefined,
       }}>
       <Tabs.Screen name="index" options={{ title: 'Chercher', tabBarIcon: icon(Search) }} />
       <Tabs.Screen name="trajets" options={{ title: 'Trajets', tabBarIcon: icon(Plane) }} />

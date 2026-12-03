@@ -4,7 +4,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, Text, View } from 'react-native';
 
-import { Badge, Button, Card, ErrorText, Label, Muted, Screen, Title } from '@/components/ui';
+import { Badge, Button, Card, ErrorText, Label, Muted, Screen, Title, Bullets } from '@/components/ui';
 import { colors, radius, space } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
@@ -153,10 +153,14 @@ export default function Verification() {
       />
 
       <Card>
-        <Label>🔒 Vos données</Label>
-        <Muted>• Les photos ne sont visibles que par l'équipe Papeles, jamais par les autres membres.</Muted>
-        <Muted>• Elles sont supprimées dès la vérification terminée.</Muted>
-        <Muted>• Seul le badge « Identité vérifiée » est affiché.</Muted>
+        <Label>Vos données</Label>
+        <Bullets
+          items={[
+            "Les photos ne sont visibles que par l'équipe Papeles, jamais par les autres membres.",
+            'Elles sont supprimées dès la vérification terminée.',
+            'Seul le badge « Identité vérifiée » est affiché.',
+          ]}
+        />
       </Card>
 
       <ErrorText message={error} />

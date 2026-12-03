@@ -8,7 +8,7 @@ import { flagEmoji } from '@/lib/geo';
 import { colors, radius, space } from '@/constants/theme';
 import { formatDate, formatTime } from '@/lib/places';
 import type { TravelMode } from '@/lib/types';
-import { CalendarDays, FileText } from 'lucide-react-native';
+import { CalendarDays, FileText } from '@/components/lucide';
 import { ModeIcon } from '@/components/icons';
 
 type TripLike = {

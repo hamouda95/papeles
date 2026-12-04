@@ -19,7 +19,7 @@ export function NotificationBanner() {
 
   function open() {
     dismissLatest();
-    if (latest!.request_id && latest!.kind !== 'demande_recue' && latest!.kind !== 'demande_refusee' && latest!.kind !== 'demande_annulee') {
+    if (latest!.request_id && latest!.kind !== 'demande_recue' && latest!.kind !== 'demande_refusee' && latest!.kind !== 'demande_annulee' && latest!.kind !== 'demande_expiree') {
       router.push({ pathname: '/conversation/[requestId]', params: { requestId: latest!.request_id } });
     } else if (latest!.kind === 'alerte_trajet') {
       router.push('/');

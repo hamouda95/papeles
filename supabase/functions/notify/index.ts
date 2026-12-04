@@ -23,7 +23,7 @@ const escapeHtml = (s: string) =>
 
 // Chemin dans l'app (sert au lien de l'e-mail et à l'ouverture de la push)
 function pathFor(kind: string, requestId: string | null) {
-  if (requestId && ['message', 'rdv_propose', 'rdv_confirme', 'demande_acceptee', 'document_remis', 'document_livre'].includes(kind)) {
+  if (requestId && ['message', 'rdv_propose', 'rdv_confirme', 'rappel_rdv', 'relance_livraison', 'demande_acceptee', 'document_remis', 'document_livre'].includes(kind)) {
     return { path: `/conversation/${requestId}`, label: 'Ouvrir la conversation' };
   }
   if (kind.startsWith('identite') || kind === 'avis_recu') return { path: '/profil', label: 'Voir mon profil' };

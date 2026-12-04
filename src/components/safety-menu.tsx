@@ -16,6 +16,7 @@ const REASONS = [
   { key: 'contenu_suspect', label: 'Contenu ou objet suspect' },
   { key: 'faux_profil', label: 'Faux profil' },
   { key: 'spam', label: 'Spam ou démarchage' },
+  { key: 'document_perdu', label: 'Document perdu ou non livré' },
   { key: 'autre', label: 'Autre chose' },
 ] as const;
 

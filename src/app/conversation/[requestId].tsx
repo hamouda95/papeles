@@ -27,6 +27,8 @@ import { SafetyMenu, SafetyMenuButton } from '@/components/safety-menu';
 import { MemberSheet } from '@/components/member-sheet';
 import { MemberCard } from '@/components/trust';
 import { RequestDetails } from '@/components/request-details';
+import { CodeSheet } from '@/components/code-sheet';
+import { HandoverCodes } from '@/components/handover-codes';
 import { MessagePhoto } from '@/components/message-photo';
 import { Badge, Button, Card, ErrorText, Input, Muted } from '@/components/ui';
 import { colors, radius, space } from '@/constants/theme';
@@ -277,7 +279,18 @@ export default function Conversation() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recorderState.durationMillis, recorderState.isRecording]);
 
-  function confirm(title: string, message: string, rpc: 'mark_handed_over' | 'mark_delivered') {
+  const [codeSheet, setCodeSheet] = useState<'remise' | 'livraison' | null>(null);
+
+  async function submitCode(code: string) {
+    const rpc = codeSheet === 'remise' ? 'mark_handed_over' : 'deliver_with_code';
+    const { data, error } = await supabase.rpc(rpc, { p_request_id: requestId, p_code: code });
+    if (error) return error.message;
+    if (data) return data as string;
+    loadRequest();
+    return null;
+  }
+
+  function confirm(title: string, message: string, rpc: 'mark_delivered') {
     confirmAction(
       title,
       message,
@@ -286,7 +299,7 @@ export default function Conversation() {
         if (error) setError(error.message);
         else loadRequest();
       },
-      rpc === 'mark_handed_over' ? 'Oui, j’ai le document' : 'Oui, il est arrivé',
+      'Oui, il est arrivé',
       { tone: 'primary' },
     );
   }
@@ -382,6 +395,9 @@ export default function Conversation() {
                       {req.description} · {req.pages} page{req.pages > 1 ? 's' : ''}
                     </Muted>
                     <RequestDetails r={req} />
+                    {!isTraveler && ['acceptee', 'remise'].includes(req.status) ? (
+                      <HandoverCodes requestId={requestId} status={req.status} recipient={req.recipient_name ?? null} />
+                    ) : null}
                     <MeetingCard req={req} onChange={loadRequest} />
                     <ProblemLink requestId={requestId} />
                     <StatusAction
@@ -389,13 +405,8 @@ export default function Conversation() {
                       isTraveler={isTraveler}
                       hasMyPhoto={hasMyPhoto}
                       onPhoto={sendPhoto}
-                      onHandedOver={() =>
-                        confirm(
-                          'Vous avez le document ?',
-                          "Confirmez seulement si vous avez vérifié l'enveloppe ouverte et que son contenu correspond à la photo.",
-                          'mark_handed_over',
-                        )
-                      }
+                      onHandedOver={() => setCodeSheet('remise')}
+                      onDeliverWithCode={() => setCodeSheet('livraison')}
                       onDelivered={() =>
                         confirm('Le document est arrivé ?', 'Le destinataire a bien reçu le document.', 'mark_delivered')
                       }
@@ -516,6 +527,18 @@ export default function Conversation() {
           </View>
         )}
       </KeyboardAvoidingView>
+      <CodeSheet
+        visible={!!codeSheet}
+        title={codeSheet === 'remise' ? 'Code de remise' : 'Code du destinataire'}
+        hint={
+          codeSheet === 'remise'
+            ? 'Saisissez le code à 6 chiffres que vous donne l’expéditeur, une fois l’enveloppe vérifiée et photographiée.'
+            : `Saisissez le code à 6 chiffres que vous donne ${req?.recipient_name ?? 'le destinataire'} quand vous lui remettez l’enveloppe.`
+        }
+        confirmLabel={codeSheet === 'remise' ? 'Valider la remise' : 'Valider la livraison'}
+        onClose={() => setCodeSheet(null)}
+        onSubmit={submitCode}
+      />
     </SafeAreaView>
   );
 }
@@ -540,6 +563,7 @@ function StatusAction(props: {
   hasMyPhoto: boolean;
   onPhoto: () => void;
   onHandedOver: () => void;
+  onDeliverWithCode: () => void;
   onDelivered: () => void;
 }) {
   const { req, isTraveler, hasMyPhoto } = props;
@@ -549,7 +573,10 @@ function StatusAction(props: {
   }
   if (req.status === 'acceptee' && isTraveler) {
     return hasMyPhoto ? (
-      <Button title="J'ai récupéré le document" onPress={props.onHandedOver} />
+      <View style={{ gap: space.sm }}>
+        <Muted>Demandez à l’expéditeur son code de remise à 6 chiffres : il prouve que vous avez bien reçu l’enveloppe de sa main.</Muted>
+        <Button title="Saisir le code de remise" onPress={props.onHandedOver} />
+      </View>
     ) : (
       <View style={{ gap: space.sm }}>
         <Muted>Au moment de la remise : vérifiez l'enveloppe ouverte, puis photographiez son contenu.</Muted>
@@ -561,7 +588,17 @@ function StatusAction(props: {
   if (req.status === 'remise' && !isTraveler) {
     return <Button title="Le document est bien arrivé" onPress={props.onDelivered} />;
   }
-  if (req.status === 'remise') return <Badge label="Document en route" />;
+  if (req.status === 'remise') {
+    return (
+      <View style={{ gap: space.sm }}>
+        <Badge label="Document en route" />
+        <Muted>
+          À l’arrivée, remettez l’enveloppe à {req.recipient_name ?? 'la personne indiquée'} et demandez-lui son code de réception.
+        </Muted>
+        <Button title="Saisir le code du destinataire" onPress={props.onDeliverWithCode} />
+      </View>
+    );
+  }
   if (req.status === 'livree') {
     return (
       <View style={{ gap: space.sm }}>

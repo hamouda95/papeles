@@ -353,6 +353,9 @@ class Query implements PromiseLike<Result> {
 }
 
 // ---------- RPC ----------
+const DEMO_HANDOVER = '482913';
+const DEMO_DELIVERY = '205118';
+
 function rpc(name: string, args: Row): Promise<Result> {
   const fail = (message: string) => ({ data: null, error: { message } });
   const res = (() => {
@@ -374,6 +377,11 @@ function rpc(name: string, args: Row): Promise<Result> {
         }],
         error: null,
       };
+    }
+    if (name === 'my_request_codes') {
+      const q = db.requests.find((x) => x.id === args.p_request_id);
+      if (!q || q.sender_id !== ME || !['acceptee', 'remise'].includes(q.status)) return { data: [], error: null };
+      return { data: [{ handover_code: DEMO_HANDOVER, delivery_code: DEMO_DELIVERY, track_token: q.id }], error: null };
     }
     if (name === 'my_stats') {
       const p = profile(ME);
@@ -400,8 +408,16 @@ function rpc(name: string, args: Row): Promise<Result> {
         if (!db.messages.some((m) => m.request_id === r.id && m.author_id === ME && m.photo_path)) {
           return fail("Envoyez d'abord la photo du contenu de l'enveloppe");
         }
+        // Démo : le code de remise de l'expéditeur est toujours 482913
+        if (String(args.p_code ?? '').replace(/\D/g, '') !== DEMO_HANDOVER) return { data: 'Code incorrect (démo : 482913).', error: null };
         r.status = 'remise';
-        system('Le voyageur a récupéré le document.');
+        system('Le voyageur a récupéré le document (code de remise vérifié).');
+        break;
+      case 'deliver_with_code':
+        if (t.traveler_id !== ME || r.status !== 'remise') return fail('Action impossible sur cette demande');
+        if (String(args.p_code ?? '').replace(/\D/g, '') !== DEMO_DELIVERY) return { data: 'Code incorrect (démo : 205118).', error: null };
+        r.status = 'livree';
+        system('Document remis au destinataire (code de livraison vérifié).');
         break;
       case 'mark_delivered':
         if (r.sender_id !== ME || r.status !== 'remise') return fail('Action impossible sur cette demande');

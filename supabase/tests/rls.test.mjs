@@ -47,6 +47,13 @@ async function as(uid, sql, params) {
   await db.exec(`reset role; set request.jwt.claim.sub = '${uid}'; set role authenticated;`);
   try { return await db.query(sql, params); } finally { await db.exec('reset role'); }
 }
+
+// Remise : depuis « preuve_remise », le voyageur saisit le code de l'expéditeur
+async function handOverSql(id) {
+  if (!has('preuve_remise')) return `select mark_handed_over('${id}')`;
+  const c = (await db.query(`select handover_code from requests where id = $1`, [id])).rows[0]?.handover_code ?? '000000';
+  return `select mark_handed_over('${id}', '${c}')`;
+}
 async function expectError(label, fn) {
   try { await fn(); fail(label + ' (aurait dû échouer)'); } catch { ok(label); }
 }
@@ -146,7 +153,7 @@ if (has('_messages')) {
   await expectError('photo hors du dossier de la demande refusée', () =>
     as(A, `insert into messages (request_id, author_id, photo_path) values ('${req2}','${A}','autre/x.jpg')`));
 
-  await expectError('remise refusée sans photo du contenu', () => as(A, `select mark_handed_over('${req2}')`));
+  await expectError('remise refusée sans photo du contenu', async () => as(A, await handOverSql(req2)));
 
   await as(A, `insert into storage.objects (bucket_id, name) values ('remises', '${req2}/contenu.jpg')`);
   ok('le voyageur dépose la photo dans le bucket');
@@ -156,8 +163,8 @@ if (has('_messages')) {
   (await as(C, `select * from storage.objects`)).rows.length === 0 ? ok('un tiers ne voit pas la photo') : fail('photo visible par C');
 
   await as(A, `insert into messages (request_id, author_id, photo_path) values ('${req2}','${A}','${req2}/contenu.jpg')`);
-  await expectError('l’expéditeur ne peut pas marquer « remis »', () => as(B, `select mark_handed_over('${req2}')`));
-  await as(A, `select mark_handed_over('${req2}')`);
+  await expectError('l’expéditeur ne peut pas marquer « remis »', async () => as(B, await handOverSql(req2)));
+  await as(A, await handOverSql(req2));
   ok('le voyageur confirme la remise (avec photo)');
   await expectError('plus d’annulation après remise', () => as(B, `select cancel_request('${req2}')`));
 
@@ -454,10 +461,10 @@ if (has('ecritures_sures')) {
 
   // Remise : il faut une vraie photo dans le stockage
   await as(A, `insert into messages (request_id, author_id, photo_path) values ('${rq2}','${A}','${rq2}/fausse.jpg')`);
-  await expectError('remise refusée si la photo n’existe pas dans le stockage', () => as(A, `select mark_handed_over('${rq2}')`));
+  await expectError('remise refusée si la photo n’existe pas dans le stockage', async () => as(A, await handOverSql(rq2)));
   await as(A, `insert into storage.objects (bucket_id, name) values ('remises', '${rq2}/vraie.jpg')`);
   await as(A, `insert into messages (request_id, author_id, photo_path) values ('${rq2}','${A}','${rq2}/vraie.jpg')`);
-  await as(A, `select mark_handed_over('${rq2}')`);
+  await as(A, await handOverSql(rq2));
   ok('remise acceptée avec une vraie photo');
 
   // Trajets
@@ -768,4 +775,90 @@ if (has('securite')) {
   const del = (await db.query(`select reports from private.deleted_accounts`)).rows;
   kept.length === 1 && kept[0].reported_id === null && kept[0].reported_email_hash?.length === 64 && del[0]?.reports === 1
     ? ok('signalement conservé (anonymisé) après suppression du compte') : fail(JSON.stringify({ kept, del }));
+}
+if (has('preuve_remise')) {
+  console.log('  — preuve de remise et suivi du destinataire —');
+  await db.exec(`update trips set created_at = created_at - interval '3 days'; update requests set created_at = created_at - interval '3 days'`);
+  const t3 = (await as(A, `insert into trips (traveler_id, from_city, from_country, to_city, to_country, travel_date, mode)
+               values ('${A}','Bordeaux','France','Agadir','Maroc', current_date + 12, 'avion') returning id`)).rows[0].id;
+  await as(B, `insert into requests (trip_id, sender_id, description, pages, recipient_name, final_city) values ('${t3}','${B}','Acte de mariage',1,'Malika','Agadir')`);
+  const r3 = (await as(B, `select id from my_requests where trip_id = '${t3}'`)).rows[0].id;
+  await expectError('le voyageur ne lit pas les codes dans la table', () => as(A, `select handover_code from requests where id = '${r3}'`));
+  (await as(A, `select * from my_request_codes('${r3}')`)).rows.length === 0 ? ok('codes invisibles pour le voyageur') : fail('codes visibles par le voyageur');
+  (await as(B, `select * from my_request_codes('${r3}')`)).rows.length === 0 ? ok('pas de code avant acceptation') : fail('code avant acceptation');
+  await as(A, `select respond_request('${r3}', true)`);
+  const codes = (await as(B, `select * from my_request_codes('${r3}')`)).rows[0];
+  /^\d{6}$/.test(codes?.handover_code) && /^\d{6}$/.test(codes?.delivery_code) ? ok('l’expéditeur voit ses codes') : fail(JSON.stringify(codes));
+
+  await as(A, `insert into storage.objects (bucket_id, name) values ('remises', '${r3}/contenu.jpg')`);
+  await as(A, `insert into messages (request_id, author_id, photo_path) values ('${r3}','${A}','${r3}/contenu.jpg')`);
+  const wrong = codes.handover_code === '000000' ? '111111' : '000000';
+  const w1 = (await as(A, `select mark_handed_over('${r3}', '${wrong}') m`)).rows[0].m;
+  /Code incorrect \(4 essais/.test(w1 ?? '') ? ok('mauvais code de remise refusé, essais restants indiqués') : fail(`réponse : ${w1}`);
+  await expectError('l’expéditeur ne peut pas valider la remise', () => as(B, `select mark_handed_over('${r3}', '${codes.handover_code}')`));
+  await as(A, `select mark_handed_over('${r3}', '${codes.handover_code.slice(0, 3)} ${codes.handover_code.slice(3)}')`);
+  (await as(B, `select status from my_requests where id = '${r3}'`)).rows[0].status === 'remise' ? ok('remise validée avec le code (espaces tolérés)') : fail('remise non validée');
+
+  // Page de suivi : accessible sans compte avec le lien, rien sans
+  const anon = async (sql, params) => { await db.exec('set role anon'); try { return await db.query(sql, params); } finally { await db.exec('reset role'); } };
+  const tr = (await anon(`select public.track_request($1) j`, [codes.track_token])).rows[0].j;
+  tr?.status === 'remise' && tr.recipient_name === 'Malika' && tr.delivery_code === codes.delivery_code && !('handover_code' in tr)
+    ? ok('page de suivi lisible sans compte, sans code de remise') : fail(JSON.stringify(tr));
+  (await anon(`select public.track_request(gen_random_uuid()) j`)).rows[0].j === null ? ok('lien inconnu : rien') : fail('lien inconnu renvoie des données');
+  (await anon(`select id from requests`).then((r) => r.rows.length, () => 0)) === 0 ? ok('un inconnu ne lit pas la table des demandes') : fail('table lisible sans compte');
+
+  // Livraison par le code du destinataire
+  const w2 = (await as(A, `select deliver_with_code('${r3}', '${codes.delivery_code === '123456' ? '654321' : '123456'}') m`)).rows[0].m;
+  /Code incorrect/.test(w2 ?? '') ? ok('mauvais code de livraison refusé') : fail(`réponse : ${w2}`);
+  await as(A, `select deliver_with_code('${r3}', '${codes.delivery_code}')`);
+  const d3 = (await as(B, `select status, delivered_by from my_requests m join requests r using (id) where m.id = '${r3}'`).catch(async () =>
+    ({ rows: (await db.query(`select status, delivered_by from requests where id = $1`, [r3])).rows }))).rows[0];
+  d3.status === 'livree' && d3.delivered_by === 'code' ? ok('livraison validée par le code du destinataire') : fail(JSON.stringify(d3));
+  (await anon(`select public.track_request($1) j`, [codes.track_token])).rows[0].j.delivery_code === null ? ok('code de livraison masqué une fois livré') : fail('code encore visible');
+
+  // Confirmation par le destinataire lui-même
+  const t4 = (await as(A, `insert into trips (traveler_id, from_city, from_country, to_city, to_country, travel_date, mode)
+               values ('${A}','Bordeaux','France','Rabat','Maroc', current_date + 13, 'avion') returning id`)).rows[0].id;
+  await as(B, `insert into requests (trip_id, sender_id, description, pages) values ('${t4}','${B}','Diplôme',1)`);
+  const r4 = (await as(B, `select id from my_requests where trip_id = '${t4}'`)).rows[0].id;
+  await as(A, `select respond_request('${r4}', true)`);
+  const c4 = (await as(B, `select * from my_request_codes('${r4}')`)).rows[0];
+  await expectError('confirmation impossible avant la remise', () => anon(`select public.track_confirm($1)`, [c4.track_token]));
+  await as(A, `insert into storage.objects (bucket_id, name) values ('remises', '${r4}/c.jpg')`);
+  await as(A, `insert into messages (request_id, author_id, photo_path) values ('${r4}','${A}','${r4}/c.jpg')`);
+  await as(A, `select mark_handed_over('${r4}', '${c4.handover_code}')`);
+  await anon(`select public.track_confirm($1)`, [c4.track_token]);
+  (await db.query(`select delivered_by from requests where id = $1`, [r4])).rows[0].delivered_by === 'destinataire'
+    ? ok('le destinataire confirme la réception depuis la page de suivi') : fail('confirmation destinataire');
+
+  // Essais limités
+  const t5 = (await as(A, `insert into trips (traveler_id, from_city, from_country, to_city, to_country, travel_date, mode)
+               values ('${A}','Bordeaux','France','Fès','Maroc', current_date + 14, 'avion') returning id`)).rows[0].id;
+  await as(B, `insert into requests (trip_id, sender_id, description, pages) values ('${t5}','${B}','Contrat',1)`);
+  const r5 = (await as(B, `select id from my_requests where trip_id = '${t5}'`)).rows[0].id;
+  await as(A, `select respond_request('${r5}', true)`);
+  await as(A, `insert into storage.objects (bucket_id, name) values ('remises', '${r5}/c.jpg')`);
+  await as(A, `insert into messages (request_id, author_id, photo_path) values ('${r5}','${A}','${r5}/c.jpg')`);
+  const c5 = (await as(B, `select * from my_request_codes('${r5}')`)).rows[0];
+  const bad = c5.handover_code === '999999' ? '888888' : '999999';
+  for (let i = 0; i < 5; i++) await as(A, `select mark_handed_over('${r5}', '${bad}')`);
+  const w6 = (await as(A, `select mark_handed_over('${r5}', '${c5.handover_code}') m`)).rows[0].m;
+  /Trop d'essais/.test(w6 ?? '') ? ok('bloqué après 5 mauvais codes, même avec le bon') : fail(`6e essai : ${w6}`);
+
+  // Tâches automatiques
+  const t6 = (await as(C, `insert into trips (traveler_id, from_city, from_country, to_city, to_country, travel_date, mode)
+               values ('${C}','Nice','France','Tunis','Tunisie', current_date + 3, 'avion') returning id`)).rows[0].id;
+  await as(B, `insert into requests (trip_id, sender_id, description, pages) values ('${t6}','${B}','Acte',1)`);
+  await db.exec(`update trips set travel_date = current_date - 1 where id = '${t6}'`);
+  await db.query(`select private.scheduled_jobs()`);
+  const exp = (await db.query(`select r.status, (select count(*)::int from notifications n where n.request_id = r.id and n.kind = 'demande_expiree') n,
+                                      (select count(*)::int from notifications n where n.request_id = r.id and n.kind = 'demande_annulee') wrong
+                                 from requests r where trip_id = $1`, [t6])).rows[0];
+  exp.status === 'annulee' && exp.n === 1 && exp.wrong === 0 ? ok('demande expirée au départ, expéditeur prévenu') : fail(JSON.stringify(exp));
+
+  await db.exec(`update requests set meeting_place = 'Gare de Bordeaux', meeting_at = now() + interval '1 hour', meeting_confirmed = true where id = '${r5}'`);
+  await db.query(`select private.scheduled_jobs()`);
+  await db.query(`select private.scheduled_jobs()`);
+  const rem = (await db.query(`select count(*)::int c from notifications where request_id = $1 and kind = 'rappel_rdv'`, [r5])).rows[0].c;
+  rem === 2 ? ok('rappel 2 h avant envoyé une seule fois aux deux') : fail(`rappels : ${rem}`);
 }

@@ -97,12 +97,22 @@ function emailHtml(title: string, body: string, link: { url: string; label: stri
 <tr><td style="padding:24px 32px 30px 32px;">
 <a href="${link.url}" target="_blank" style="display:inline-block;background-color:#0F6E68;padding:14px 26px;border-radius:30px;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;color:#FFFFFF;text-decoration:none;">${link.label} →</a>
 </td></tr>
-<tr><td style="border-top:1px solid #DDE3E2;padding:16px 32px;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#8A9694;">Papeles · gratuit, bénévole et sans publicité 💚</td></tr>
+<tr><td style="border-top:1px solid #DDE3E2;padding:16px 32px;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#8A9694;">Papeles · gratuit, bénévole et sans publicité</td></tr>
 </table></td></tr></table></body></html>`;
+}
+
+// Seule la base de données appelle cette fonction : elle envoie un secret
+// interne (créé dans la base, jamais affiché) que l'on vérifie ici.
+async function fromDatabase(req: Request) {
+  const secret = req.headers.get('x-papeles-secret');
+  if (!secret || secret.length < 32) return false;
+  const { data } = await admin.rpc('edge_secret_ok', { p_secret: secret });
+  return data === true;
 }
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return new Response('Method not allowed', { status: 405 });
+  if (!(await fromDatabase(req))) return new Response('Forbidden', { status: 403 });
 
   let id: unknown;
   try {

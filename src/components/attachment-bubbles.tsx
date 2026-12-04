@@ -17,7 +17,7 @@ function useSignedUrl(path: string | null) {
     if (!path) return;
     supabase.storage
       .from(ATTACHMENTS_BUCKET)
-      .createSignedUrl(path, 3600)
+      .createSignedUrl(path, 600)
       .then(({ data }) => alive && setUrl(data?.signedUrl ?? null));
     return () => {
       alive = false;

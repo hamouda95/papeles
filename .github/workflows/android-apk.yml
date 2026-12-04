@@ -1,7 +1,10 @@
 name: APK Android (rapide, GitHub)
 
 # Construit un APK de test sur les serveurs GitHub (~15 min, sans file d'attente).
-# Signé avec la clé de debug : à installer après avoir désinstallé une version EAS.
+# Signé avec la clé privée du secret ANDROID_SIGNING_KEYSTORE (fichier keystore en
+# base64, alias androiddebugkey, mots de passe « android ») ; sans ce secret, avec la
+# clé de debug publique d'Expo : n'importe qui pourrait alors publier un faux APK
+# capable de remplacer celui-ci.
 on:
   workflow_dispatch: {}
 
@@ -26,6 +29,16 @@ jobs:
       - run: npm ci
       - name: Projet Android natif (expo prebuild)
         run: npx expo prebuild --platform android --no-install
+      - name: Clé de signature privée
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_SIGNING_KEYSTORE }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > android/app/debug.keystore
+            echo "APK signé avec la clé privée du projet"
+          else
+            echo "::warning::Secret ANDROID_SIGNING_KEYSTORE absent : APK signé avec la clé de debug publique"
+          fi
       - name: Compilation de l'APK
         working-directory: android
         run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon

@@ -13,7 +13,7 @@ export function MessagePhoto({ path }: { path: string }) {
     let alive = true;
     supabase.storage
       .from('remises')
-      .createSignedUrl(path, 3600)
+      .createSignedUrl(path, 600)
       .then(({ data }) => {
         if (alive) setUrl(data?.signedUrl ?? null);
       });

@@ -38,7 +38,7 @@ import { supabase } from '@/lib/supabase';
 import type { Message, MyRequestRow } from '@/lib/types';
 import { useGutter } from '@/lib/layout';
 import { ModeIcon } from '@/components/icons';
-import { Camera, Mic, Paperclip, type LucideIcon } from '@/components/lucide';
+import { Camera, Mic, Paperclip, ShieldCheck, type LucideIcon } from '@/components/lucide';
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_VOICE_MS = 120_000;
@@ -417,6 +417,18 @@ export default function Conversation() {
           // Lecteur d'écran : les nouveaux messages sont annoncés
           accessibilityLiveRegion="polite"
           aria-live="polite"
+          // Rappel anti-arnaque, en tête de conversation, tant que l'échange est en cours
+          ListHeaderComponent={
+            canWrite ? (
+              <View style={{ flexDirection: 'row', gap: space.sm, padding: space.sm, borderRadius: radius.md, backgroundColor: colors.primarySoft, marginBottom: space.xs }}>
+                <ShieldCheck size={18} color={colors.primary} aria-hidden style={{ marginTop: 1 }} />
+                <Text style={{ flex: 1, color: colors.primary, fontSize: 13, lineHeight: 18 }}>
+                  Papeles est gratuit : personne ne doit vous demander d’argent, ni de « frais de douane ». Restez dans
+                  l’app jusqu’au rendez-vous et méfiez-vous des liens envoyés par message.
+                </Text>
+              </View>
+            ) : undefined
+          }
           ListEmptyComponent={
             <Muted style={{ textAlign: 'center', marginTop: space.xl }}>
               {req?.status === 'annulee'

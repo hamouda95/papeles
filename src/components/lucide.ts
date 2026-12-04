@@ -32,3 +32,4 @@ export { default as Cloud } from 'lucide-react-native/icons/cloud';
 export { default as Flag } from 'lucide-react-native/icons/flag';
 export { default as Globe } from 'lucide-react-native/icons/globe';
 export { default as LockOpen } from 'lucide-react-native/icons/lock-open';
+export { default as ShieldCheck } from 'lucide-react-native/icons/shield-check';

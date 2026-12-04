@@ -81,9 +81,9 @@ export function NotificationsProvider({ children }: PropsWithChildren) {
       )
       .subscribe();
 
-    // Signal public « trajets modifiés » : on regroupe les rafales (300 ms) avant de recharger
+    // Signal « trajets modifiés » (canal privé : seule la base peut y émettre) : on regroupe les rafales (300 ms) avant de recharger
     const trips = supabase
-      .channel('trips', { config: { private: false } })
+      .channel('trips', { config: { private: true } })
       .on('broadcast', { event: 'changed' }, () => {
         if (tripsTimer.current) clearTimeout(tripsTimer.current);
         tripsTimer.current = setTimeout(() => setTripsVersion((v) => v + 1), 300);

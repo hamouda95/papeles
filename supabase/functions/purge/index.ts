@@ -27,8 +27,18 @@ async function listAll(bucket: string, prefix: string): Promise<string[]> {
   return out;
 }
 
+// Seule la base de données appelle cette fonction : elle envoie un secret
+// interne (créé dans la base, jamais affiché) que l'on vérifie ici.
+async function fromDatabase(req: Request) {
+  const secret = req.headers.get('x-papeles-secret');
+  if (!secret || secret.length < 32) return false;
+  const { data } = await admin.rpc('edge_secret_ok', { p_secret: secret });
+  return data === true;
+}
+
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return new Response('Method not allowed', { status: 405 });
+  if (!(await fromDatabase(req))) return new Response('Forbidden', { status: 403 });
 
   let requestId: unknown;
   let identityCheckId: unknown;

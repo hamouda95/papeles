@@ -45,13 +45,8 @@ export async function completeWithParams(params: Record<string, string | undefin
     const { data: after } = await supabase.auth.getSession();
     return after.session ? null : message;
   }
-  if (params.access_token && params.refresh_token) {
-    const { error } = await supabase.auth.setSession({
-      access_token: params.access_token,
-      refresh_token: params.refresh_token,
-    });
-    return error ? error.message : null;
-  }
+  // Pas de « #access_token=… » : un lien piégé pourrait connecter la victime
+  // au compte de quelqu'un d'autre. Seul le code PKCE (lié à cet appareil) est accepté.
   return null;
 }
 

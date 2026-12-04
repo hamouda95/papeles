@@ -714,3 +714,58 @@ if (has('moderation_contacts')) {
     if (h >= 1) return r; throw new Error('trop tôt pour tester');
   }));
 }
+if (has('securite')) {
+  console.log('  — sécurité (audit du 04/12) —');
+  await db.exec(`update trips set created_at = created_at - interval '3 days'`);
+  await expectError('trajet antidaté refusé (colonne created_at interdite)', () => as(A, `insert into trips (traveler_id, from_city, from_country, to_city, to_country, travel_date, mode, created_at)
+               values ('${A}','Lille','France','Tanger','Maroc', current_date + 30, 'avion', now() - interval '3 days')`));
+  await expectError('statut de trajet forgé refusé', () => as(A, `insert into trips (traveler_id, from_city, from_country, to_city, to_country, travel_date, mode, status)
+               values ('${A}','Lille','France','Tanger','Maroc', current_date + 31, 'avion', 'complet')`));
+  await expectError('vérification d’identité forgée refusée', () => as(C, `insert into identity_checks (user_id, id_photo_path, selfie_path, status)
+               values ('${C}','${C}/a.jpg','${C}/b.jpg','validee')`));
+
+  const mask = async (t) => (await db.query(`select private.mask_contacts($1) m`, [t])).rows[0].m;
+  for (const t of ['06/12/34/56/78', '06,12,34,56,78', '０６ １２ ３４ ５６ ７８', '٠٦١٢٣٤٥٦٧٨', 'zéro six douze trente-quatre cinquante-six soixante-dix-huit']) {
+    (await mask(t)).includes('[numéro masqué]') ? ok(`numéro masqué : ${t}`) : fail(`non masqué : ${t} → ${await mask(t)}`);
+  }
+  for (const t of ['snap: karim_s', 'insta karim.s75', 'telegram -> karim75']) {
+    (await mask(t)).includes('[pseudo masqué]') ? ok(`pseudo masqué : ${t}`) : fail(`non masqué : ${t} → ${await mask(t)}`);
+  }
+  for (const t of ['Vérifiez votre compte : https://evil.example/login', 'allez sur papeles-verif.com/login']) {
+    (await mask(t)).includes('[lien masqué]') ? ok(`lien masqué : ${t}`) : fail(`non masqué : ${t} → ${await mask(t)}`);
+  }
+  for (const t of ['RDV à 18h30 le 12/12/2026, 2 pages', 'Vol AF1234 le 12/05 à 14h', 'je vous écris sur whatsapp demain', 'Un acte, deux copies et trois photos']) {
+    (await mask(t)) === t ? ok(`intact : ${t}`) : fail(`faux positif : ${t} → ${await mask(t)}`);
+  }
+
+  // Lieu de rendez-vous : le message du chat reprend le lieu filtré
+  const t2 = (await as(A, `insert into trips (traveler_id, from_city, from_country, to_city, to_country, travel_date, mode)
+               values ('${A}','Rennes','France','Tlemcen','Algérie', current_date + 25, 'avion') returning id`)).rows[0].id;
+  await as(B, `insert into requests (trip_id, sender_id, description, pages, recipient_name) values ('${t2}','${B}','Procuration',1,'Nora')`);
+  const r2 = (await as(B, `select id from my_requests where trip_id = '${t2}'`)).rows[0].id;
+  await as(A, `select respond_request('${r2}', true)`);
+  await as(B, `select propose_meeting('${r2}', 'Gare de Rennes, appelez le 06 12 34 56 78', ((current_date + 20) + time '18:00') at time zone 'Europe/Paris')`);
+  const sys = (await as(A, `select body from messages where request_id = '${r2}' and is_system order by created_at desc limit 1`)).rows[0].body;
+  !/06 12/.test(sys) && sys.includes('[numéro masqué]') ? ok('numéro du lieu masqué aussi dans le chat') : fail(`chat : ${sys}`);
+  const nb = (await as(A, `select body from notifications where request_id = '${r2}' and kind = 'rdv_propose' order by created_at desc limit 1`)).rows[0]?.body ?? '';
+  !/06 12/.test(nb) ? ok('numéro du lieu masqué dans la notification') : fail(`notification : ${nb}`);
+
+  await db.query(`select private.notify('${A}', 'message', null, 'Test', 'Cliquez https://evil.example/x vite')`);
+  const nl = (await db.query(`select body from notifications where user_id = '${A}' and title = 'Test'`)).rows[0].body;
+  nl.includes('[lien masqué]') ? ok('liens masqués dans les notifications') : fail(`notification : ${nl}`);
+
+  const secret = (await db.query(`select value from private.config where key = 'edge_secret'`)).rows[0].value;
+  const okS = (await db.query(`select public.edge_secret_ok($1) a, public.edge_secret_ok('faux') b, public.edge_secret_ok(null) c`, [secret])).rows[0];
+  okS.a === true && okS.b === false && okS.c === false ? ok('secret interne vérifié') : fail(JSON.stringify(okS));
+  await expectError('un membre ne peut pas tester le secret', () => as(A, `select public.edge_secret_ok('x')`));
+
+  // Signalements conservés après suppression du compte signalé
+  const E = '55555555-5555-5555-5555-555555555555';
+  await db.exec(`insert into auth.users values ('${E}','Eve@X.fr')`);
+  await db.exec(`insert into reports (reporter_id, reported_id, reason) values ('${A}','${E}','faux_profil')`);
+  await as(E, `select delete_my_account()`);
+  const kept = (await db.query(`select reported_id, reported_email_hash from reports where reason = 'faux_profil' and reporter_id = '${A}'`)).rows;
+  const del = (await db.query(`select reports from private.deleted_accounts`)).rows;
+  kept.length === 1 && kept[0].reported_id === null && kept[0].reported_email_hash?.length === 64 && del[0]?.reports === 1
+    ? ok('signalement conservé (anonymisé) après suppression du compte') : fail(JSON.stringify({ kept, del }));
+}

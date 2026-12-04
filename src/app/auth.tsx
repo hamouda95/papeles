@@ -17,7 +17,7 @@ export default function AuthCallback() {
   const [error, setError] = useState<string | null>(null);
 
   // Arrivé ici sans retour Google (ouverture normale de l'app) : écran de connexion tout de suite
-  const fromGoogle = !!(params.code || params.error_description || (url && /[?#&](code|access_token|error)=/.test(url)));
+  const fromGoogle = !!(params.code || params.error_description || (url && /[?#&](code|error)=/.test(url)));
 
   useEffect(() => {
     if (params.code || params.error_description) completeWithParams(params).then(setError);
